@@ -5,7 +5,7 @@ import { sequelize } from "../models.js";
 export const createList = async (req) => {
 	const { name, description, is_shareable = false } = req.body;
 	const id = req.user.id;
-	if (!id) throw new ApiError(401, "Unauthorized");
+	
 	const transaction = await sequelize.transaction();
 	try {
 		const user = await User.findByPk(id);
@@ -33,9 +33,12 @@ export const addToList = async (req) => {
 	const { name, description, url, price } = req.body;
 	const { listId } = req.params;
 	const id = req.user.id;
+	const image = req.file?.buffer.toString("base64") || req.body.image;
+
+
+	//TODO: Implement image upload
 
 	try {
-		if (!id) throw new ApiError(401, "Unauthorized");
 		if (!listId) throw new ApiError(400, "No list id provided");
 		if (!name?.trim()) throw new ApiError(400, "Gift name is required");
 
@@ -46,7 +49,6 @@ export const addToList = async (req) => {
 		const cleanedPrice = (price === "" || price === undefined || price === null) ? null : Number(price);
 		if (cleanedPrice !== null && (Number.isNaN(cleanedPrice) || cleanedPrice < 0)) throw new ApiError(400, "Invalid price");
 		
-
 		const gift = await Gift.create({
 			list_id: listId,
 			name: name.trim(),
@@ -67,7 +69,6 @@ export const shareList = async (req) => {
   const id = req.user.id;
 
   try {
-    if (!id) throw new ApiError(401, "Unauthorized");
     if (!listId) throw new ApiError(400, "No list id provided");
     if (!username?.trim()) throw new ApiError(400, "No username provided");
 	if (!["editor", "viewer"].includes(role)) throw new ApiError(400, "Invalid role");

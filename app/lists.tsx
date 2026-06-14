@@ -45,15 +45,13 @@ const ListsPage = () => {
 
 	useFocusEffect(
 		useCallback(() => {
-			setGettingLists(true);
 			const fetchLists = async () => {
-				const response = await apiCall<{lists: {owned: Array<List>, shared: Array<List>}}>('lists').then(response => setLists(response.lists)).catch(err => console.error("Error fetching lists:", err));
-				setGettingLists(false);
+				setGettingLists(true);
+				const response = await apiCall<{lists: {owned: Array<List>, shared: Array<List>}}>('lists').then(response => setLists(response.lists)).catch(err => console.error("Error fetching lists:", err)).finally(() => setGettingLists(false));
 				return response;
 			}
 			if (token) fetchLists();
 			else setLists({ owned: [], shared: [] });
-			setGettingLists(false);
 		}, [token])
 	);
 

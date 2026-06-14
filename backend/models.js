@@ -184,9 +184,7 @@ export const Gift = sequelize.define("Gift", {
 		type: DataTypes.INTEGER,
 		allowNull: false,
 		defaultValue: 0,
-		validate: {
-			min: 0,
-		},
+		validate: { min: 0 },
 	},
 	}, {
 		timestamps: true,

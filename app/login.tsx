@@ -5,16 +5,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { AuthResponse, LoginPageProps, RegisterPageProps } from '@/types';
 import { useLoginStyles } from '@/styles';
-import useUsernameAvailability from '@/hooks/useUsernameAvailablity';
+import useAvailabilityCheck from '@/hooks/useAvailablityCheck';
 import UsernameStatusIndicator from '@/components/usernameStatusIndicator';
 import { login } from '@/services/storeFuncs';
 import { useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
+import EmailStatusIndicator from '@/components/emailStatusIndicator';
 
 const LoginContents = ({ styles, navigation }: LoginPageProps) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-
 
     const handleSubmit = async () => {
         await apiCall<AuthResponse>('auth/login', { body: { email, password }, method: 'POST', auth: false })
@@ -37,7 +37,7 @@ const LoginContents = ({ styles, navigation }: LoginPageProps) => {
                     style={styles.input}
                     keyboardType="email-address"
                     value={email}
-                    onChangeText={text => setEmail(text)}
+                    onChangeText={setEmail}
                     autoCapitalize="none"
                 />
             </View>
@@ -47,7 +47,7 @@ const LoginContents = ({ styles, navigation }: LoginPageProps) => {
                     style={styles.input}
                     secureTextEntry
                     value={password}
-                    onChangeText={text => setPassword(text)}
+                    onChangeText={setPassword}
                 />
             </View>
             <TouchableOpacity style={styles.button} onPress={handleSubmit}>
@@ -61,11 +61,19 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
-    const {usernameStatus, isUsernameValid} = useUsernameAvailability({username});
+    const [emailStatus, isEmailValid] = useAvailabilityCheck(email, {field: 'email'});
+    const [usernameStatus, isUsernameValid] = useAvailabilityCheck(username, {field: 'username'});
+
+    const trimAndSet = (un: string) => setUsername(un.trim().toLocaleLowerCase());
 
     const handleSubmit = async () => {
         if (!isUsernameValid) {
             Alert.alert('Username must be at least 5 characters and available');
+            return;
+        }
+        
+        if (!isEmailValid) {
+            Alert.alert('Email must be a valid format and available');
             return;
         }
         
@@ -91,16 +99,17 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
                     style={styles.input}
                     keyboardType="email-address"
                     value={email}
-                    onChangeText={text => setEmail(text)}
+                    onChangeText={setEmail}
                     autoCapitalize="none"
                 />
+                <EmailStatusIndicator status={emailStatus} />
             </View>
             <View style={styles.field}>
                 <Text style={styles.text}>Username:</Text>
                 <TextInput
                     style={styles.input}
                     value={username}
-                    onChangeText={text => setUsername(text)}
+                    onChangeText={trimAndSet}
                     autoCapitalize="none"
                 />
                 <UsernameStatusIndicator status={usernameStatus} />
@@ -111,7 +120,7 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
                     style={styles.input}
                     secureTextEntry
                     value={password}
-                    onChangeText={text => setPassword(text)}
+                    onChangeText={setPassword}
                 />
             </View>
             <TouchableOpacity style={styles.button} onPress={handleSubmit}>
@@ -128,7 +137,7 @@ const LoginPage = () => {
     const navigation = useAppNavigation();
     const [isLogin, setIsLogin] = useState(true);
 
-    useFocusEffect(useCallback(() => { if (token) navigation.navigate("Main", { screen: "Home" }); console.log(typeof styles); }, [token, navigation]));
+    useFocusEffect(useCallback(() => { if (token) navigation.navigate("Main", { screen: "Home" }); }, [token, navigation]));
 
     const switchPage = () => setIsLogin(!isLogin);
 
@@ -142,7 +151,7 @@ const LoginPage = () => {
                     <Text style={styles.header}>{isLogin ? 'Login' : 'Register'}</Text>
                     {isLogin ? <LoginContents styles={styles} navigation={navigation}/> : <RegisterContents styles={styles} navigation={navigation} setIsLogin={setIsLogin} />}
                     <TouchableOpacity style={styles.secondaryButton} onPress={switchPage}>
-                        <Text style={styles.secondaryButtonText}>{isLogin ? 'Switch to Register' : 'Switch to Login'}</Text>
+                        <Text style={styles.secondaryButtonText}>Switch to {isLogin ? 'Register' : 'Login'}</Text>
                     </TouchableOpacity>
                 </View>
             </KeyboardAvoidingView>

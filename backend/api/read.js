@@ -19,11 +19,10 @@ const flattenMembership = (membership) => {
 const SAFE_USER_FIELDS = [ "id", "username", "first_name", "last_name", "email", "phone_num", "verified", "admin", "created_at", "updated_at", "notifications_enabled", "has_pfp", "pfp_version" ];
 
 export const getLists = async (req) => {
-	try {
-		const id = req.user.id;
+	const id = req.user.id;
 
-		if (!id) throw new ApiError(401, "Unauthorized");
-		
+	try {
+
 		const lists = {owned: [], shared: []};
 
 		const memberships = await UserList.findAll({
@@ -73,9 +72,6 @@ export const getList = async (req) => {
 	const id = req.user.id;
 
 	try {
-		if (!listId) throw new ApiError(400, "No list id provided");
-		if (!id) throw new ApiError(401, "Unauthorized");
-
 		const membership = await UserList.findOne({ 
 			where: { user_id: id, list_id: listId, archived_at: null }, 
 			include: [{ model: List, as: "list" }],
@@ -97,7 +93,6 @@ export const getProfileInfo = async (req) => {
 	const id = req.user.id;
 	
 	try {
-		if (!id) throw new ApiError(401, "Unauthorized");
 		//get user info, as well as the number of owned lists and shared lists
 		const requestedFields = req.query.fields?.split(",").filter(Boolean);
 		if (requestedFields && requestedFields.some(field => !SAFE_USER_FIELDS.includes(field))) throw new ApiError(400, "Invalid fields requested");
@@ -124,7 +119,6 @@ export const getUserDetails = async (req) => {
 	const fields = req.query.fields?.split(",").filter(Boolean);
 
 	try {
-		if (!id) throw new ApiError(401, "Unauthorized");
 		if (!fields || !Array.isArray(fields) || fields.some(field => !SAFE_USER_FIELDS.includes(field))) throw new ApiError(400, "Invalid fields requested");
 		
 		const user = await User.findByPk(id, { attributes: fields });
@@ -136,18 +130,23 @@ export const getUserDetails = async (req) => {
 	}
 };
 
-export const checkUsername = async (req) => {
-	const { username } = req.body;
+export const checkKey = async (req) => {
+	const { username, email } = req.body;
 
 	try {
-		if (!username) throw new ApiError(400, "No username provided");
-		if (!/^[a-zA-Z0-9_]+$/.test(username)) throw new ApiError(400, "Invalid username format");
-		const user = await User.count({ where: { username: username.trim() }});
-		return { status: 200, content: { available: user == 0} };
+		if (!username && !email) throw new ApiError(400, "No field provided");
+		if (username && email) throw new ApiError(400, "Only one field can be checked at a time");
+
+		const where = username ? { username } : { email };
+		
+		const userCount = await User.count({ where });
+		return { status: 200, content: { available: userCount === 0} };
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}
 };
+
+export const checkEmail = async (req) => {};
 
 const excludeGiftFields = ['reserved_by_user_id', 'list_id'];
 
@@ -161,7 +160,6 @@ export const getGift = async (req) => {
 		if (gift.reservedBy) gift.reservedBy = gift.reservedBy.username;
 		gift.image_url = gift.has_image ? makeBackendUrl(`/images/gifts/${giftId}.png?v=${gift.image_version}`) : makeBackendUrl(`/images/gifts/placeholder.png`);
 
-		console.log(gift)
 		return { status: 200, content: { gift } };
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);

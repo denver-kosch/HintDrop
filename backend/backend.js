@@ -9,8 +9,8 @@ import { asyncHandler } from './functions.js';
 import { register, login, requireAuth } from './api/authentication.js';
 import { SERVER_HOST, SERVER_PORT } from './config.js';
 import { createList, addToList, shareList } from './api/create.js';
-import { getLists, getList, getProfileInfo, checkUsername, getGift } from './api/read.js';
-import { updateList, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift } from './api/update.js';
+import { getLists, getList, getProfileInfo, checkKey, getGift } from './api/read.js';
+import { updateList, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
 import { deleteList, deleteGift, deleteUser } from './api/delete.js';
 
 
@@ -51,7 +51,7 @@ app.patch('/users/me/password', requireAuth, asyncHandler(updateUserPassword));
 
 app.patch('/users/me/profile-picture', requireAuth, upload.single('image'), asyncHandler(updateProfilePic));
 
-app.post('/users/check-username', asyncHandler(checkUsername));
+app.post('/users/check-keys', asyncHandler(checkKey));
 
 // List routes
 app.get('/lists', requireAuth, asyncHandler(getLists));
@@ -64,7 +64,7 @@ app.patch('/lists/:listId', requireAuth, asyncHandler(updateList));
 
 app.delete('/lists/:listId', requireAuth, asyncHandler(deleteList));
 
-app.post('/lists/:listId/gifts', requireAuth, asyncHandler(addToList));
+app.post('/lists/:listId/gifts', requireAuth, upload.single('image'), asyncHandler(addToList));
 
 app.post('/lists/:listId/shares', requireAuth, asyncHandler(shareList));
 
@@ -76,3 +76,5 @@ app.patch('/gifts/:giftId', requireAuth, asyncHandler(updateGift));
 app.delete('/gifts/:giftId', requireAuth, asyncHandler(deleteGift));
 
 app.patch('/gifts/:giftId/reserve', requireAuth, asyncHandler(reserveGift));
+
+app.patch('/gifts/:giftId/unreserve', requireAuth, asyncHandler(unreserveGift));

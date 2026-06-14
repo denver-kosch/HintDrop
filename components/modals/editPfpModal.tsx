@@ -1,5 +1,5 @@
 import { FC, useState } from "react";
-import { View, Text, Image, TouchableOpacity, Modal, Alert } from "react-native";
+import { View, Text, Image, TouchableOpacity, Modal, Alert, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import apiCall from "@/services/apiCall";
 import { useModalStyles } from "@/styles";
@@ -8,19 +8,22 @@ import { PFPModalProps } from "@/types";
 
 const PFPModal: FC<PFPModalProps> = ({ visible, onClose, fetchProfile }) => {
     const styles = useModalStyles();
-    const [image, setImage] = useState<any | null>(null);
+    const [image, setImage] = useState<any>(null);
 
     const updateProfilePic = async (imageToUpload: any) => {
         if (!imageToUpload) return;
-
         const formData = new FormData();
-        formData.append('image', {
-            uri: imageToUpload.uri,
-            name: 'profile.png',
-            type: 'image/png'
-        } as any);
-        await apiCall('users/me/profile-picture', { body: formData, headers: { "Content-Type": 'multipart/form-data' }, method: 'PATCH' })
-            .then(fetchProfile)
+        if (Platform.OS === 'web') {
+            const response = await fetch(imageToUpload.uri);
+            const blob = await response.blob();
+            formData.append('image', blob, 'profile-picture.png');
+        } else formData.append('image', { uri: imageToUpload.uri, name: 'profile-picture.png', type: 'image/png' } as any);
+        
+        await apiCall('users/me/profile-picture', { body: formData, method: 'PATCH' })
+            .then(() => {
+                fetchProfile();
+                onClose();
+            })
             .catch(err => {
                 console.error("Failed to update profile picture:", err);
                 Alert.alert('Update Failed', "Failed to update profile picture. Please try again.");

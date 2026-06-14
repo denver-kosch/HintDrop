@@ -92,9 +92,6 @@ const getTheme = (colorScheme: ColorSchemeName) => {
 
 const withSafeBottom = (insets: EdgeInsets, minimum: number = SPACING.xl) => Math.max(insets.bottom, minimum);
 
-type AppTheme = ReturnType<typeof getTheme>;
-type BaseStyles = ReturnType<typeof createBaseStyles>;
-
 const createBaseStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const theme = getTheme(colorScheme);
 
@@ -626,16 +623,33 @@ const createAddGiftStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) =
 		container: base.container,
 		header: base.centeredHeader,
 		text: base.text,
+		field: base.field,
+		form: {
+			...base.card,
+			width: '100%',
+			maxWidth: 420,
+			padding: SPACING.xl,
+			gap: SPACING.md,
+		} satisfies ViewStyle,
+		input: base.input,
 		giftImage: {
-			height: 125,
-			width: "100%",
+			height: '125%',
+			width: "10%",
+			resizeMode: 'contain'
 		} satisfies ImageStyle,
+		button: base.button,
+		buttonText: base.buttonText,
+		imageRow: {
+			flexDirection: 'row',
+			width: '100%',
+			justifyContent: 'center',
+			alignItems: 'center',
+			gap: 12,
+		} satisfies ViewStyle,
 	});
 };
 
-const useThemedStyles = <T extends StyleSheet.NamedStyles<T>>(
-	createStyles: (colorScheme: ColorSchemeName, insets: EdgeInsets) => T,
-) => {
+const useThemedStyles = <T extends StyleSheet.NamedStyles<T>>( createStyles: (colorScheme: ColorSchemeName, insets: EdgeInsets) => T ) => {
 	const colorScheme = useColorScheme();
 	const insets = useSafeAreaInsets();
 
@@ -668,4 +682,5 @@ export type GiftDetailStylesProps = ReturnType<typeof useGiftDetailStyles>;
 export type AddGiftStylesProps = ReturnType<typeof useAddGiftStyles>;
 
 
-export type { AppTheme, BaseStyles };
+export type AppTheme = ReturnType<typeof getTheme>;
+export type BaseStyles = ReturnType<typeof createBaseStyles>;

@@ -7,8 +7,7 @@ export const deleteList = async (req) => {
 
 	try {
 		if (!listId) throw new ApiError(400, "No list id provided");
-		if (!id) throw new ApiError(401, "Unauthorized");
-
+		
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found with provided id");
 
@@ -31,9 +30,6 @@ export const deleteGift = async (req) => {
 	const id = req.user.id;
 
 	try {
-		if (!giftId) throw new ApiError(400, "No gift id provided");
-		if (!id) throw new ApiError(401, "Unauthorized");
-
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found with provided id");
 
@@ -55,8 +51,6 @@ export const deleteUser = async (req) => {
 	const id = req.user.id;
 
 	try {
-		if (!id) throw new ApiError(401, "Unauthorized");
-
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found with provided id");
 

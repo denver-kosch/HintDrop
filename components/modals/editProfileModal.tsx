@@ -4,7 +4,7 @@ import apiCall from "@/services/apiCall";
 import { useModalStyles } from "@/styles";
 import { EditProfileModalProps } from "@/types";
 import UsernameStatusIndicator from "@/components/usernameStatusIndicator";
-import useUsernameAvailability from "@/hooks/useUsernameAvailablity";
+import useAvailabilityCheck from "@/hooks/useAvailablityCheck";
 
 
 
@@ -13,7 +13,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ visible, onClose, p
     const [last_name, setLast_name] = useState(profile?.last_name || '');
     const [phone_num, setPhone_num] = useState(profile?.phone_num || '');
     const [username, setUsername] = useState(profile?.username || '');
-    const {usernameStatus, isUsernameValid} = useUsernameAvailability({username, currentUsername: profile?.username ?? undefined});
+    const [usernameStatus, isUsernameValid] = useAvailabilityCheck(username, {field: 'username', currentValue: profile?.username ?? undefined});
     
     const styles = useModalStyles();
 
@@ -32,6 +32,8 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ visible, onClose, p
                 alert(err.message || "An error occurred while updating your profile.");
             });
     };
+
+    const trimAndSet = (un: string) => setUsername(un.trim().toLocaleLowerCase());
 
     const wipeModal = () => {
         setFirst_name(profile?.first_name || '');
@@ -57,7 +59,7 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ visible, onClose, p
                     <TextInput placeholder="Phone Number" value={phone_num} onChangeText={setPhone_num} style={styles.input} />
                     
                     <Text style={styles.label}>Username:</Text>
-                    <TextInput placeholder="Username" value={username} onChangeText={setUsername} style={styles.input} />
+                    <TextInput placeholder="Username" value={username} onChangeText={trimAndSet} style={styles.input} />
                     <UsernameStatusIndicator status={usernameStatus} />
                     
                     <TouchableOpacity onPress={handleSave} style={styles.button}>

@@ -1,8 +1,8 @@
 import { Text } from "react-native";
-import { UsernameStatus } from "@/hooks/useUsernameAvailablity";
+import  { FieldStatus } from "@/hooks/useAvailablityCheck";
 import { useUSIStyles } from "@/styles";
 
-const UsernameStatusIndicator = ({status}: { status: UsernameStatus }) => {
+const UsernameStatusIndicator = ({status}: { status: FieldStatus }) => {
 	const styles = useUSIStyles();
 	switch (status) {
 		case "checking":
@@ -14,7 +14,7 @@ const UsernameStatusIndicator = ({status}: { status: UsernameStatus }) => {
 		case "invalid":
 			return <Text style={[styles.status, styles.invalid]}>Username must be at least 5 characters</Text>;
 		default:
-			return null;
+			return <Text style={styles.status}> </Text>;;
 	}
 };
 
