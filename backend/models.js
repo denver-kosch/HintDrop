@@ -1,7 +1,7 @@
 import { Sequelize, DataTypes } from "sequelize";
 import {DB_USER, DB_PASS, DB_HOST, DB_PORT, DB_NAME} from "./config.js";
 
-export const sequelize = new Sequelize(`mysql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}`, {logging: false});
+export const sequelize = new Sequelize(`postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}`, {logging: false});
 export const connectDB = async () => {
 	try {
 		await sequelize.authenticate();

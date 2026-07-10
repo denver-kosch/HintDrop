@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useListDetailStyles } from '@/styles';
 import { useCallback, useState } from 'react';
@@ -7,6 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import apiCall from '@/services/apiCall';
 import EditListModal from '@/components/modals/editListModal';
 import { useAppNavigation } from '@/hooks/appNav';
+import ShareListModal from '@/components/modals/shareListModal';
 
 const GiftRow = ({gift, styles, navigation}: GiftRowProps) => (
     <View style={styles.gift}>
@@ -24,6 +25,7 @@ const ListDetailsPage = ({ route }: any) => {
     const [gifts, setGifts] = useState<Gift[]>([]);
     const [loading, setLoading] = useState<Boolean>(false);
     const [editModalVisible, setEditModalVisible] = useState(false);
+    const [shareModalVisible, setShareModalVisible]= useState(false);
 
     const fetchList = async () => {
         setLoading(true);
@@ -35,18 +37,20 @@ const ListDetailsPage = ({ route }: any) => {
         .finally(() => setLoading(false));
     };
 
-    useFocusEffect(
-        useCallback(() => {
-            fetchList();
-        }, [route])
-    );
+    const deleteList = async () => {
+		await apiCall(`lists/${id}`, { method: "DELETE" }).catch(error => {Alert.alert('Failed to delete', error.message)});
+		navigation.goBack();
+	};
+    
+
+    useFocusEffect(useCallback(() => {fetchList()}, [route]));
 
 
     const options = [
-        {name: "Add Item", fn: () => navigation.navigate("AddGift", {listId: id, listName: list?.name})},
+        {name: "Add Item", fn: () => navigation.navigate("AddGift", { listId: id })},
         {name: "Edit", fn: () => setEditModalVisible(true)},
-        {name: "Share", fn: () => {}},
-        {name: "Delete List", fn: () => {}}
+        {name: "Share", fn: () => setShareModalVisible(true)},
+        {name: "Delete List", fn: deleteList}
     ];
 
     if (loading) return <View><Text>Loading...</Text></View>;
@@ -61,6 +65,8 @@ const ListDetailsPage = ({ route }: any) => {
                 </View> : <View style={{marginTop: "6%"}}/>}
 
                 <EditListModal visible={editModalVisible} onClose={() => setEditModalVisible(false)} fetchList={fetchList} />
+
+                <ShareListModal visible={shareModalVisible} onClose={() => setShareModalVisible(false)} listId={id}/>
 
                 <FlatList style={styles.giftContainer}
                     data={gifts}

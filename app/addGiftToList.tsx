@@ -1,17 +1,19 @@
 import { useState } from "react";
 import * as ImagePicker from "expo-image-picker";
-import { View, Text, KeyboardAvoidingView, TextInput, TouchableOpacity, Image } from "react-native";
+import { View, Text, KeyboardAvoidingView, TextInput, TouchableOpacity, Image, Alert } from "react-native";
 import { useAddGiftStyles } from '@/styles';
 import { SafeAreaView } from "react-native-safe-area-context";
 import apiCall from "@/services/apiCall";
+import { useAppNavigation } from "@/hooks/appNav";
 
 
 const AddGiftPage = ({ route }: any) => {
-    const { listId, listName } = route.params;
+    const { listId } = route.params;
+    const navigation = useAppNavigation();
     const styles = useAddGiftStyles();
     const [giftName, setGiftName] = useState("");
     const [description, setDescription] = useState("");
-    const [quantity, setQuantity] = useState("");
+    const [quantity, setQuantity] = useState("1");
     const [price, setPrice] = useState<string>("");
     const [url, setUrl] = useState("");
     const [image, setImage] = useState<any>(null);
@@ -46,16 +48,19 @@ const AddGiftPage = ({ route }: any) => {
 
     const submitGift = async () => {
         const formData = new FormData();
-        formData.append('image', { uri: image.uri, type: 'image/png' } as any);
+        if (image) formData.append('image', { uri: image.uri, type: 'image/png' } as any);
         formData.append('name', giftName);
-        formData.append('description', description);
+        if (description) formData.append('description', description);
         formData.append('quantity', quantity);
-        formData.append('price', price);
-        formData.append('url', url);
+        if (price) formData.append('price', price);
+        if (url) formData.append('url', url);
 
-        await apiCall(`/lists/${listId}/gifts`, { body: formData, headers: { "Content-Type": 'multipart/form-data' }, method: 'PATCH' })
-        .then()
-        .catch()
+        await apiCall(`/lists/${listId}/gifts`, { body: formData, method: 'POST' })
+        .then(() => navigation.goBack())
+        .catch(error => {
+            console.error(error);
+            Alert.alert("Failed to add", error.message ?? "Failed to add gift");
+        })
     };
     
     return(
@@ -128,7 +133,7 @@ const AddGiftPage = ({ route }: any) => {
                             <Text style={styles.buttonText}>Add Gift</Text>
                         </View>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => navigation.back()}>
+                    <TouchableOpacity onPress={() => navigation.goBack()}>
                         <View style={styles.button}>
                             <Text style={styles.buttonText}>Cancel</Text>
                         </View>

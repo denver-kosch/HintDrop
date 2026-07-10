@@ -16,12 +16,8 @@ const EditListModal:FC<EditListModalProps> = ({ visible, onClose, fetchList }) =
                 <View style={styles.modalContent}>
                     <Text>blah</Text>
 
-                    <TouchableOpacity onPress={submitChanges}>
-                        <Text>Submit Changes</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={onClose}>
-                        <Text>Cancel</Text>
-                    </TouchableOpacity>
+                    <TouchableOpacity onPress={submitChanges}><Text>Submit Changes</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={onClose}><Text>Cancel</Text></TouchableOpacity>
                 </View>
             </View>
         </Modal>

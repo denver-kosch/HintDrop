@@ -1,5 +1,5 @@
 import { RootStackParamList } from "@/types";
 import { useNavigation } from "@react-navigation/native";
-import { StackNavigationProp } from '@react-navigation/stack';
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
-export const useAppNavigation = () => useNavigation<StackNavigationProp<RootStackParamList>>();
+export const useAppNavigation = () => useNavigation<NativeStackNavigationProp<RootStackParamList>>();

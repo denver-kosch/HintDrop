@@ -233,6 +233,29 @@ const createBaseStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	});
 };
 
+const createNotFoundStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+	const base = createBaseStyles(colorScheme, insets);
+	
+	return StyleSheet.create({
+		text: base.text,
+		header: base.header,
+		safeArea: base.safeArea,
+		container: {
+			flex: 1,
+			alignItems: 'center',
+			justifyContent: 'center',
+			padding: 20,
+		},
+		title: {
+			...base.text,
+			fontSize: 20,
+			fontWeight: 'bold',
+		},
+		button: base.button,
+		buttonText: base.buttonText
+	})
+};
+
 const createHomeStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
 
@@ -574,6 +597,38 @@ const createModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => 
 		invalid: {
 			color: theme.danger,
 		} satisfies TextStyle,
+		searchResults: {
+			width: '100%',
+			maxHeight: 220,
+			backgroundColor: theme.inputBackground,
+			borderColor: theme.border,
+			borderWidth: 1,
+			borderRadius: RADIUS.md,
+			paddingVertical: SPACING.sm,
+			overflow: 'hidden',
+		} satisfies ViewStyle,
+		resultsRow: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: SPACING.md,
+			paddingHorizontal: SPACING.md,
+			paddingVertical: SPACING.sm,
+			borderBottomColor: theme.border,
+			borderBottomWidth: 1,
+		} satisfies ViewStyle,
+		resultUserPic: {
+			width: 40,
+			height: 40,
+			borderRadius: 20,
+			backgroundColor: theme.elevatedSurface,
+			borderColor: theme.border,
+			borderWidth: 1,
+		} satisfies ImageStyle,
+		resultUsername: {
+			color: theme.text,
+			fontSize: 16,
+			fontWeight: '600',
+		} satisfies TextStyle,
 	});
 };
 
@@ -659,6 +714,7 @@ const useThemedStyles = <T extends StyleSheet.NamedStyles<T>>( createStyles: (co
 	);
 };
 
+export const useNotFoundStyles = () => useThemedStyles(createNotFoundStyles);
 export const useHomeStyles = () => useThemedStyles(createHomeStyles);
 export const useLoginStyles = () => useThemedStyles(createLoginStyles);
 export const useProfileStyles = () => useThemedStyles(createProfileStyles);
@@ -670,6 +726,7 @@ export const useUSIStyles = () => useThemedStyles(createUSIStyles);
 export const useGiftDetailStyles = () => useThemedStyles(createGiftDetailStyles);
 export const useAddGiftStyles = () => useThemedStyles(createAddGiftStyles);
 
+export type NotFoundStylesProps = ReturnType<typeof useNotFoundStyles>;
 export type HomeStylesProps = ReturnType<typeof useHomeStyles>;
 export type LoginStylesProps = ReturnType<typeof useLoginStyles>;
 export type ProfileStylesProps = ReturnType<typeof useProfileStyles>;

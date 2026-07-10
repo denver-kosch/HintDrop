@@ -1,16 +1,18 @@
 import { useListStyles } from '@/styles';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, TouchableOpacity, FlatList, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import apiCall from '@/services/apiCall';
 import { List, ListBlockProps, ListPreviewProps } from '@/types';
 import PageBreak from '@/components/pagebreak';
 import { useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
+import LoadingIcon from '@/components/loadingIcon';
 
 const ListPreview = ({ list, shared, styles, navigation }: ListPreviewProps) => {
 	const { id, name, description, owner } = list;
+
 	return (
 		<TouchableOpacity onPress={() => navigation.navigate('ListDetail', { id })} style={styles.listPreview} key={id}>
 			<View>
@@ -43,13 +45,13 @@ const ListsPage = () => {
 	const [lists, setLists] = useState<{ owned: List[], shared: List[] }>({ owned: [], shared: [] });
 	const [gettingLists, setGettingLists] = useState(false);
 
+	const fetchLists = async () => {
+		setGettingLists(true);
+		await apiCall<{lists: {owned: Array<List>, shared: Array<List>}}>('lists').then(response => setLists(response.lists)).catch(err => console.error("Error fetching lists:", err)).finally(() => setGettingLists(false));
+	}
+
 	useFocusEffect(
 		useCallback(() => {
-			const fetchLists = async () => {
-				setGettingLists(true);
-				const response = await apiCall<{lists: {owned: Array<List>, shared: Array<List>}}>('lists').then(response => setLists(response.lists)).catch(err => console.error("Error fetching lists:", err)).finally(() => setGettingLists(false));
-				return response;
-			}
 			if (token) fetchLists();
 			else setLists({ owned: [], shared: [] });
 		}, [token])
@@ -57,20 +59,21 @@ const ListsPage = () => {
 
 	return (
 	<SafeAreaView style={styles.safeArea} edges={['top']}>
-	<View style={styles.container}>
-		<View style={styles.topBar}>
-			<Text style={[styles.header, {width: '50%'}]}>Lists</Text>
-			<TouchableOpacity style={styles.plusButton} onPress={() => navigation.navigate('CreateList')} disabled={!token}>
-				<Text style={styles.plusButtonText}>+</Text>
-			</TouchableOpacity>
-		</View>
+		<View style={styles.container}>
+			<View style={styles.topBar}>
+				<Text style={[styles.header, {width: '50%'}]}>Lists</Text>
+				<TouchableOpacity style={styles.plusButton} onPress={() => navigation.navigate('CreateList')} disabled={!token}>
+					<Text style={styles.plusButtonText}>+</Text>
+				</TouchableOpacity>
+			</View>
 
-		<ListBlock title="Your Lists:" lists={lists.owned} shared={false} styles={styles} navigation={navigation} />
-		
-		<PageBreak />
-		
-		<ListBlock title="Shared Lists:" lists={lists.shared} shared={true} styles={styles} navigation={navigation} />
-	</View>
+			{gettingLists ? <LoadingIcon/> : 
+			<>
+				<ListBlock title="Your Lists:" lists={lists.owned} shared={false} styles={styles} navigation={navigation} fetchLists={fetchLists} />
+				<PageBreak />
+				<ListBlock title="Shared Lists:" lists={lists.shared} shared={true} styles={styles} navigation={navigation} fetchLists={fetchLists} />
+			</>}
+		</View>
 	</SafeAreaView>
 	)
 };

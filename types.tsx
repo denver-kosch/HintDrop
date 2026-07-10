@@ -1,4 +1,4 @@
-import { NavigationProp } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { UserState } from "./store";
 import { HomeStylesProps, ListDetailStylesProps, ListStylesProps, LoginStylesProps, ProfileStylesProps } from "./styles";
 
@@ -10,12 +10,12 @@ export type RootStackParamList = {
     EditProfile: undefined;
     Register: undefined;
     GiftDetail: { id: number };
-    AddGift: { listId: number, listName: string | any };
+    AddGift: { listId: number };
 };
 
 export type LoginPageProps = {
     styles: LoginStylesProps;
-    navigation: NavigationProp<RootStackParamList>
+    navigation: NativeStackNavigationProp<RootStackParamList>
 };
 
 export type RegisterPageProps = LoginPageProps & {
@@ -30,7 +30,7 @@ export type HomePageProps = {
 export type GiftRowProps = {
     gift: Gift;
     styles: ListDetailStylesProps;
-    navigation: NavigationProp<RootStackParamList>;
+    navigation: NativeStackNavigationProp<RootStackParamList>;
 };
 
 export type ListOptionProps = {
@@ -45,7 +45,7 @@ export type ListPreviewProps = {
     styles: ListStylesProps;
     list: List;
     shared: boolean;
-    navigation: NavigationProp<RootStackParamList>;
+    navigation: NativeStackNavigationProp<RootStackParamList>;
 };
 
 export type ListBlockProps = {
@@ -53,7 +53,8 @@ export type ListBlockProps = {
     title: string;
     lists: List[];
     shared: boolean;
-    navigation: NavigationProp<RootStackParamList>;
+    navigation: NativeStackNavigationProp<RootStackParamList>;
+    fetchLists: () => Promise<void>;
 };
 
 export type ProfileSettingsRowProps = {
@@ -84,7 +85,7 @@ export type AuthResponse = {
 	};
 };
 
-type ModalProps = {
+export type ModalProps = {
     visible: boolean;
     onClose: () => void;
 };
@@ -95,6 +96,10 @@ export type EditProfileModalProps = ModalProps & {
 };
 
 export type NotificationsModalProps = ModalProps;
+
+export type ShareListModalProps = ModalProps & {
+    listId: number;
+};
 
 export type PasswordModalProps = ModalProps;
 

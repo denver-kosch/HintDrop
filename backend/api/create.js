@@ -30,7 +30,8 @@ export const createList = async (req) => {
 };
 
 export const addToList = async (req) => {
-	const { name, description, url, price } = req.body;
+	console.log(req.body)
+	const { name, description, url, price, quantity } = req.body;
 	const { listId } = req.params;
 	const id = req.user.id;
 	const image = req.file?.buffer.toString("base64") || req.body.image;
@@ -49,12 +50,16 @@ export const addToList = async (req) => {
 		const cleanedPrice = (price === "" || price === undefined || price === null) ? null : Number(price);
 		if (cleanedPrice !== null && (Number.isNaN(cleanedPrice) || cleanedPrice < 0)) throw new ApiError(400, "Invalid price");
 		
+		const cleanedQuantity = (quantity === "" || quantity === undefined || quantity === null) ? null : Number(quantity);
+		if (cleanedQuantity !== null && (Number.isNaN(cleanedQuantity) || cleanedQuantity < 0)) throw new ApiError(400, "Invalid price");
+		
 		const gift = await Gift.create({
 			list_id: listId,
 			name: name.trim(),
 			description: description?.trim() || null,
 			url: url?.trim() || null,
 			price: cleanedPrice,
+			quantity: cleanedQuantity
 		});
 
 		return {status: 201, content: {giftId: gift.id}};

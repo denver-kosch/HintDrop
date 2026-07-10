@@ -114,6 +114,34 @@ export const getProfileInfo = async (req) => {
 	}
 };
 
+export const findUsers = async (req) => {
+	const { query } = req.query;
+	const id = req.user.id;
+
+	try {
+		if (!query) throw new ApiError(400, 'No query provided');
+
+		const users = await User.findAll({
+			where: {
+				id: { [Op.ne]: id },
+				username: { [Op.iLike]: `${query}%` }
+			},
+			attributes: ['id', 'username', 'has_pfp', 'pfp_version'],
+			order: [['username', 'ASC']],
+			limit: 10,
+		}).then(users => users.map(user => {
+			const { has_pfp, pfp_version, id: userId, ...userData } = user.toJSON();
+			if (!userData.username) return null;
+			userData.profilePic = has_pfp ? makeBackendUrl(`/images/profilePic/${userId}.png?v=${pfp_version}`) : makeBackendUrl(`/images/profilePic/placeholder.png`);
+			return userData;
+		}));
+
+		return { status: 200, content: { users } };
+	} catch (error) {
+		throw error instanceof ApiError ? error : new ApiError(500, error.message);
+	}
+};
+
 export const getUserDetails = async (req) => {
 	const id = req.user.id;
 	const fields = req.query.fields?.split(",").filter(Boolean);
@@ -145,8 +173,6 @@ export const checkKey = async (req) => {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}
 };
-
-export const checkEmail = async (req) => {};
 
 const excludeGiftFields = ['reserved_by_user_id', 'list_id'];
 
