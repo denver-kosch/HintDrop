@@ -266,7 +266,8 @@ export const VerificationToken = sequelize.define('VerificationToken', {
 	}
 }, {
 	timestamps: true,
-	underscored: true
+	underscored: true,
+	tableName: "verificationtokens"
 });
 
 // Shared lists relationship

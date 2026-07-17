@@ -8,7 +8,6 @@
     "owner": "dkosch1",
     "scheme": "myapp",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.dkosch.hintdrop"

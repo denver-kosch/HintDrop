@@ -1,9 +1,18 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { persistStore, persistReducer, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER, PersistConfig } from "redux-persist";
+import { persistStore, persistReducer, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER, PersistConfig, Storage } from "redux-persist";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 
 type AuthState = { token: string | null };
+
+const createNoopStorage = (): Storage => ({
+	getItem: async (_key: string) => null,
+	setItem: async (_key: string, value: string) => value,
+	removeItem: async (_key: string) => {},
+});
+
+const persistStorage = Platform.OS === "web" && typeof window === "undefined" ? createNoopStorage() : AsyncStorage;
 
 export type UserState = {
 	username: string | null;
@@ -64,11 +73,11 @@ const settingsSlice = createSlice({
 	}
 });
 
-const persistAuthConfig: PersistConfig<AuthState> = { key: "auth", storage: AsyncStorage };
+const persistAuthConfig: PersistConfig<AuthState> = { key: "auth", storage: persistStorage };
 
-const persistUserConfig: PersistConfig<UserState> = { key: "user", storage: AsyncStorage };
+const persistUserConfig: PersistConfig<UserState> = { key: "user", storage: persistStorage };
 
-const persistSettingsConfig: PersistConfig<SettingsState> = { key: "settings", storage: AsyncStorage };
+const persistSettingsConfig: PersistConfig<SettingsState> = { key: "settings", storage: persistStorage };
 
 const persistedAuthReducer = persistReducer<AuthState>(persistAuthConfig, authSlice.reducer);
 const persistedUserReducer = persistReducer<UserState>(persistUserConfig, userSlice.reducer);

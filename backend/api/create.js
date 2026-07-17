@@ -1,6 +1,9 @@
 import { ApiError } from "../functions.js";
 import {User, List, UserList, Gift } from "../models.js";
 import { sequelize } from "../models.js";
+import { mkdir, writeFile } from "fs/promises";
+import { join } from "path";
+import sharp from "sharp";
 
 export const createList = async (req) => {
 	const { name, description, is_shareable = false } = req.body;
@@ -12,12 +15,10 @@ export const createList = async (req) => {
 		if (!user) throw new ApiError(404, "User not found");
 		if (!name?.trim()) throw new ApiError(400, "List name is required");
 		const shareable = ["true", "1", true, 1].includes(is_shareable);
-	
 		const list = await List.create({ 
 			name: name.trim(), 
 			description: description?.trim() || null, 
 			is_shareable: shareable, 
-			owner_id: id,
 		}, { transaction });
 		await UserList.create({ user_id: id, list_id: list.id, role: "owner", last_opened_at: new Date() }, { transaction });
 
@@ -34,10 +35,7 @@ export const addToList = async (req) => {
 	const { name, description, url, price, quantity } = req.body;
 	const { listId } = req.params;
 	const id = req.user.id;
-	const image = req.file?.buffer.toString("base64") || req.body.image;
-
-
-	//TODO: Implement image upload
+	const rawImage = req.file?.buffer || req.body.image;
 
 	try {
 		if (!listId) throw new ApiError(400, "No list id provided");
@@ -52,6 +50,14 @@ export const addToList = async (req) => {
 		
 		const cleanedQuantity = (quantity === "" || quantity === undefined || quantity === null) ? null : Number(quantity);
 		if (cleanedQuantity !== null && (Number.isNaN(cleanedQuantity) || cleanedQuantity < 0)) throw new ApiError(400, "Invalid price");
+
+		let imageBuffer = null;
+		if (rawImage) {
+			const sourceBuffer = Buffer.isBuffer(rawImage)
+				? rawImage
+				: Buffer.from(String(rawImage).replace(/^data:image\/\w+;base64,/, ""), "base64");
+			imageBuffer = await sharp(sourceBuffer).rotate().png().toBuffer();
+		}
 		
 		const gift = await Gift.create({
 			list_id: listId,
@@ -59,8 +65,16 @@ export const addToList = async (req) => {
 			description: description?.trim() || null,
 			url: url?.trim() || null,
 			price: cleanedPrice,
-			quantity: cleanedQuantity
+			quantity: cleanedQuantity,
+			has_image: Boolean(imageBuffer),
+			image_version: imageBuffer ? 1 : 0
 		});
+
+		if (imageBuffer) {
+			const imageDirectory = join(process.cwd(), "public", "images", "gifts");
+			await mkdir(imageDirectory, { recursive: true });
+			await writeFile(join(imageDirectory, `${gift.id}.png`), imageBuffer);
+		}
 
 		return {status: 201, content: {giftId: gift.id}};
 	} catch (error) {
