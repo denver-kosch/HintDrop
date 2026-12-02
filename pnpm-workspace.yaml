@@ -3,7 +3,6 @@ packages:
   - backend
 allowBuilds:
   bcrypt: true
-  dtrace-provider: set this to true or false
   sharp: true
   unrs-resolver: true
 minimumReleaseAge: 0

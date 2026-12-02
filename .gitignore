@@ -45,4 +45,5 @@ app-example
 expo-env.d.ts
 
 # Backend public files
-public/
+backend/public/images/**/*
+!backend/public/images/profilePic/placeholder.png

@@ -1,7 +1,10 @@
-import dotenv from "dotenv";
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'node:url';
 import { getLocalIP } from './start.js';
 
-dotenv.config();
+
+dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
+
 
 export const DB_HOST = process.env.DB_HOST || 'localhost';
 export const SERVER_HOST = getLocalIP();
