@@ -9,16 +9,17 @@ import { asyncHandler } from './functions.js';
 import { register, login, requireAuth } from './api/authentication.js';
 import { SERVER_HOST, SERVER_PORT } from './config.js';
 import { createList, addToList, shareList } from './api/create.js';
-import { getLists, getList, getProfileInfo, checkKey, getGift, findUsers } from './api/read.js';
-import { updateList, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
-import { deleteList, deleteGift, deleteUser } from './api/delete.js';
+import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers } from './api/read.js';
+import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
+import { deleteList, deleteGift, deleteUser, revokeListAccess } from './api/delete.js';
 
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-app.use(express.json(), cors(), express.urlencoded({ extended: true }), express.static(join(__dirname, 'public')));
+app.use(express.json(), cors(), express.urlencoded({ extended: true }));
+app.use('/images/profilePic', express.static(join(__dirname, 'public', 'images', 'profilePic')));
 const server = createServer(app);
 
 app.use((req, res, next) => {
@@ -63,15 +64,19 @@ app.post('/lists', requireAuth, asyncHandler(createList));
 app.get('/lists/:listId', requireAuth, asyncHandler(getList));
 
 app.patch('/lists/:listId', requireAuth, asyncHandler(updateList));
+app.patch('/lists/:listId/pin', requireAuth, asyncHandler(setListPin));
 
 app.delete('/lists/:listId', requireAuth, asyncHandler(deleteList));
 
 app.post('/lists/:listId/gifts', requireAuth, upload.single('image'), asyncHandler(addToList));
 
 app.post('/lists/:listId/share', requireAuth, asyncHandler(shareList));
+app.get('/lists/:listId/members', requireAuth, asyncHandler(getListMembers));
+app.delete('/lists/:listId/members/:membershipId', requireAuth, asyncHandler(revokeListAccess));
 
 // Gift routes
 app.get('/gifts/:giftId', requireAuth, asyncHandler(getGift));
+app.get('/gifts/:giftId/photo', requireAuth, asyncHandler(getGiftPhoto));
 
 app.patch('/gifts/:giftId', requireAuth, asyncHandler(updateGift));
 

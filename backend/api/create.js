@@ -31,8 +31,7 @@ export const createList = async (req) => {
 };
 
 export const addToList = async (req) => {
-	console.log(req.body)
-	const { name, description, url, price, quantity } = req.body;
+	const { name, description, url, price, quantity, priority } = req.body;
 	const { listId } = req.params;
 	const id = req.user.id;
 	const rawImage = req.file?.buffer || req.body.image;
@@ -46,10 +45,12 @@ export const addToList = async (req) => {
 		if (userlist.role === "viewer") throw new ApiError(403, "Forbidden");
 
 		const cleanedPrice = (price === "" || price === undefined || price === null) ? null : Number(price);
-		if (cleanedPrice !== null && (Number.isNaN(cleanedPrice) || cleanedPrice < 0)) throw new ApiError(400, "Invalid price");
+		if (cleanedPrice !== null && (!Number.isFinite(cleanedPrice) || cleanedPrice < 0 || cleanedPrice > 99999999.99)) throw new ApiError(400, "Invalid price");
 		
-		const cleanedQuantity = (quantity === "" || quantity === undefined || quantity === null) ? null : Number(quantity);
-		if (cleanedQuantity !== null && (Number.isNaN(cleanedQuantity) || cleanedQuantity < 0)) throw new ApiError(400, "Invalid price");
+		const cleanedQuantity = (quantity === "" || quantity === undefined || quantity === null) ? 1 : Number(quantity);
+		if (!Number.isInteger(cleanedQuantity) || cleanedQuantity < 1 || cleanedQuantity > 2147483647) throw new ApiError(400, "Quantity must be a positive whole number");
+		const cleanedPriority = priority === "" || priority == null ? null : priority;
+		if (cleanedPriority !== null && !["low", "medium", "high"].includes(cleanedPriority)) throw new ApiError(400, "Invalid priority");
 
 		let imageBuffer = null;
 		if (rawImage) {
@@ -66,6 +67,7 @@ export const addToList = async (req) => {
 			url: url?.trim() || null,
 			price: cleanedPrice,
 			quantity: cleanedQuantity,
+			priority: cleanedPriority,
 			has_image: Boolean(imageBuffer),
 			image_version: imageBuffer ? 1 : 0
 		});

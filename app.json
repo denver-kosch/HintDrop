@@ -20,11 +20,9 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
       [
         "expo-splash-screen",
         {
@@ -36,16 +34,10 @@
       ],
       "expo-web-browser"
     ],
-    "experiments": {
-      "typedRoutes": true
-    },
     "updates": {
       "enabled": false
     },
     "extra": {
-      "router": {
-        "origin": false
-      },
       "eas": {
         "projectId": "f020701d-73b5-48bd-85af-58d0daa065e5"
       }

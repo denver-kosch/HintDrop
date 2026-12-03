@@ -25,9 +25,10 @@ type ApiRequestOptions = {
 	headers?: HeadersInit;
 	auth?: boolean;
 	signal?: AbortSignal;
+	responseType?: "blob";
 };
 
-async function apiCall<T=unknown>(api: string, { method = "GET", body = {}, headers = {}, auth = true, signal}: ApiRequestOptions = {}) : Promise<T>{
+async function apiCall<T=unknown>(api: string, { method = "GET", body = {}, headers = {}, auth = true, signal, responseType}: ApiRequestOptions = {}) : Promise<T>{
 	const token = auth ? getToken() : null;
 	const isGet = method === "GET";
 	const isFormData = body instanceof FormData;
@@ -46,6 +47,7 @@ async function apiCall<T=unknown>(api: string, { method = "GET", body = {}, head
 			...(!isGet && { body: isFormData ? body : JSON.stringify(body) }),
 		};
 		const result = await fetch(apiLink, fetchOptions);
+		if (result.ok && responseType === "blob") return await result.blob() as T;
 		const text = await result.text();
 		let data;
 		try { data = text ? JSON.parse(text) : {}; } 

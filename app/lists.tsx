@@ -1,81 +1,90 @@
-import { useListStyles } from '@/styles';
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList, Alert } from 'react-native';
+import { ActivityIndicator, SectionList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import apiCall from '@/services/apiCall';
-import { List, ListBlockProps, ListPreviewProps } from '@/types';
-import PageBreak from '@/components/pagebreak';
-import { useToken } from '@/hooks/storeHooks';
+import { useFocusEffect } from '@react-navigation/native';
+import { CollectionButton, CollectionRow } from '@/components/collectionControls';
 import { useAppNavigation } from '@/hooks/appNav';
-import LoadingIcon from '@/components/loadingIcon';
+import { useToken } from '@/hooks/storeHooks';
+import apiCall from '@/services/apiCall';
+import { useListStyles } from '@/styles';
+import type { List } from '@/types';
 
-const ListPreview = ({ list, shared, styles, navigation }: ListPreviewProps) => {
-	const { id, name, description, owner } = list;
-
-	return (
-		<TouchableOpacity onPress={() => navigation.navigate('ListDetail', { id })} style={styles.listPreview} key={id}>
-			<View>
-				<Text style={styles.listName}>{name}</Text>
-				<Text style={styles.listDescription}>{description}</Text>
-				{shared && <Text style={styles.listOwner}>Owner: {owner}</Text>}
-			</View>
-		</TouchableOpacity>
-	)
-};
-
-const ListBlock = ({title, lists, shared, styles, navigation } : ListBlockProps) => {
-	return (
-		<View style={styles.listBlock}>
-			<Text style={styles.blockHeader}>{title}</Text>
-			<FlatList
-				data={lists}
-				keyExtractor={list => String(list.id)}
-				renderItem={({item}) => <ListPreview list={item} shared={shared} styles={styles} navigation={navigation} />}
-				ListEmptyComponent={<Text style={styles.emptyState}>No lists to display.</Text>}
-			/>
-		</View>
-	)
-};
+type Lists = { owned: List[]; shared: List[] };
+const EMPTY_LISTS: Lists = { owned: [], shared: [] };
 
 const ListsPage = () => {
-	const token = useToken();
-	const styles = useListStyles();
-	const navigation = useAppNavigation();
-	const [lists, setLists] = useState<{ owned: List[], shared: List[] }>({ owned: [], shared: [] });
-	const [gettingLists, setGettingLists] = useState(false);
+    const token = useToken();
+    const styles = useListStyles();
+    const navigation = useAppNavigation();
+    const [lists, setLists] = useState<Lists>(EMPTY_LISTS);
+    const [loading, setLoading] = useState(Boolean(token));
+    const [error, setError] = useState('');
+    const [retry, setRetry] = useState(0);
 
-	const fetchLists = async () => {
-		setGettingLists(true);
-		await apiCall<{lists: {owned: Array<List>, shared: Array<List>}}>('lists').then(response => setLists(response.lists)).catch(err => console.error("Error fetching lists:", err)).finally(() => setGettingLists(false));
-	}
+    useFocusEffect(useCallback(() => {
+        if (!token) {
+            setLists(EMPTY_LISTS);
+            setLoading(false);
+            setError('');
+            return;
+        }
+        const controller = new AbortController();
+        setLoading(true);
+        setError('');
+        apiCall<{ lists: Lists }>('lists', { signal: controller.signal })
+            .then(result => { if (!controller.signal.aborted) setLists(result.lists); })
+            .catch(() => { if (!controller.signal.aborted) setError('Couldn’t load your lists.'); })
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+    }, [token, retry]));
 
-	useFocusEffect(
-		useCallback(() => {
-			if (token) fetchLists();
-			else setLists({ owned: [], shared: [] });
-		}, [token])
-	);
+    const sections = !token || loading || error ? [] : [
+        { key: 'owned', title: 'Your lists', data: lists.owned, empty: 'No lists yet. Create one to start adding gifts.' },
+        { key: 'shared', title: 'Shared with you', data: lists.shared, empty: 'Lists other people share with you will appear here.' },
+    ];
 
-	return (
-	<SafeAreaView style={styles.safeArea} edges={['top']}>
-		<View style={styles.container}>
-			<View style={styles.topBar}>
-				<Text style={[styles.header, {width: '50%'}]}>Lists</Text>
-				<TouchableOpacity style={styles.plusButton} onPress={() => navigation.navigate('CreateList')} disabled={!token}>
-					<Text style={styles.plusButtonText}>+</Text>
-				</TouchableOpacity>
-			</View>
-
-			{gettingLists ? <LoadingIcon/> : 
-			<>
-				<ListBlock title="Your Lists:" lists={lists.owned} shared={false} styles={styles} navigation={navigation} fetchLists={fetchLists} />
-				<PageBreak />
-				<ListBlock title="Shared Lists:" lists={lists.shared} shared={true} styles={styles} navigation={navigation} fetchLists={fetchLists} />
-			</>}
-		</View>
-	</SafeAreaView>
-	)
+    return (
+        <SafeAreaView style={styles.safeArea} edges={['top']}>
+            <SectionList
+                style={styles.container}
+                contentContainerStyle={styles.content}
+                sections={sections}
+                stickySectionHeadersEnabled={false}
+                keyExtractor={list => String(list.id)}
+                ListHeaderComponent={
+                    <View style={styles.intro}>
+                        <Text accessibilityRole="header" style={styles.header}>Lists</Text>
+                        {token ? <CollectionButton label="+ New list" styles={styles} tone="primary" onPress={() => navigation.navigate('CreateList')} /> : null}
+                        {!token ? (
+                            <View style={styles.card}>
+                                <Text style={styles.muted}>Log in to create and view your lists.</Text>
+                                <CollectionButton label="Log in" styles={styles} onPress={() => navigation.navigate('Main', { screen: 'Profile' })} />
+                            </View>
+                        ) : loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading lists" /> : error ? (
+                            <View style={styles.card}>
+                                <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text>
+                                <CollectionButton label="Try again" styles={styles} onPress={() => setRetry(value => value + 1)} />
+                            </View>
+                        ) : null}
+                    </View>
+                }
+                renderSectionHeader={({ section }) => (
+                    <View style={styles.sectionHeader}>
+                        <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>
+                        <Text style={styles.count}>{section.data.length}</Text>
+                    </View>
+                )}
+                renderItem={({ item, section }) => (
+                    <CollectionRow title={item.name || 'Untitled list'} subtitle={item.description}
+                        caption={section.key === 'shared' && item.owner ? `By ${item.owner}` : undefined}
+                        styles={styles} onPress={() => navigation.navigate('ListDetail', { id: item.id })} />
+                )}
+                renderSectionFooter={({ section }) => section.data.length === 0 ? (
+                    <View style={styles.card}><Text style={styles.muted}>{section.empty}</Text></View>
+                ) : null}
+            />
+        </SafeAreaView>
+    );
 };
 
 export default ListsPage;

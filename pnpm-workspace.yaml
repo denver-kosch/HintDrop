@@ -2,6 +2,7 @@ packages:
   - .
   - backend
 allowBuilds:
+  "@parcel/watcher": false
   bcrypt: true
   sharp: true
   unrs-resolver: true

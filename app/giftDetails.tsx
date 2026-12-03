@@ -1,50 +1,176 @@
-import { useAppNavigation } from "@/hooks/appNav";
-import { TrashIcon } from "@/hooks/icons";
-import apiCall from "@/services/apiCall";
-import { COLORS, useGiftDetailStyles } from "@/styles";
-import { Gift } from "@/types";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { View, Text, Image, TouchableOpacity, Alert } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Linking, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
+import { CollectionBack, CollectionButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
+import { useAppNavigation } from '@/hooks/appNav';
+import apiCall from '@/services/apiCall';
+import { useGiftDetailStyles } from '@/styles';
+import type { Gift, GiftReservation, RootStackParamList } from '@/types';
 
+type GiftResponse = Gift & { has_image?: boolean };
 
-function GiftDetailsPage({ route }: any) {
-    const { id } = route.params;
+const GiftDetailsPage = () => {
+    const { id } = useRoute<RouteProp<RootStackParamList, 'GiftDetail'>>().params;
     const navigation = useAppNavigation();
     const styles = useGiftDetailStyles();
-    const [loading, setLoading] = useState(false);
-    const [gift, setGift] = useState<Gift | null>(null);
+    const [gift, setGift] = useState<GiftResponse | null>(null);
+    const [role, setRole] = useState<string>();
+    const [reserving, setReserving] = useState(false);
+    const reservationBusy = useRef(false);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [actionError, setActionError] = useState('');
+    const [photoUri, setPhotoUri] = useState<string>();
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [retry, setRetry] = useState(0);
 
-    useFocusEffect(
-        useCallback(() => {
-            const getGift = async () => {
-                setLoading(true);
-                await apiCall(`gifts/${id}`)
-                .then((res: any) => {setGift(res.gift)})
-                .catch(console.error)
-                .finally(() => setLoading(false));
-            }
-            getGift();
-    }, [id]));
+    useFocusEffect(useCallback(() => {
+        const controller = new AbortController();
+        setLoading(true);
+        setLoadError('');
+        setGift(null);
+        setPhotoUri(undefined);
+        apiCall<{ gift: GiftResponse; role: string }>(`gifts/${id}`, { signal: controller.signal })
+            .then(result => {
+                if (controller.signal.aborted) return;
+                setGift(result.gift);
+                setRole(result.role);
+                if (result.gift.has_image) {
+                    void apiCall<Blob>(`gifts/${id}/photo`, { responseType: 'blob', signal: controller.signal })
+                        .then(photo => {
+                            if (controller.signal.aborted) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                                if (!controller.signal.aborted && typeof reader.result === 'string') setPhotoUri(reader.result);
+                            };
+                            reader.readAsDataURL(photo);
+                        })
+                        .catch(() => { /* Keep gift details available if the photo cannot load. */ });
+                }
+            })
+            .catch(() => { if (!controller.signal.aborted) setLoadError('Couldn’t load this gift.'); })
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+    }, [id, retry]));
 
-    const deleteGift = async (id: number) => {
-        await apiCall(`gifts/${id}`, { method: "DELETE" }).catch(error => {Alert.alert('Failed to delete', error.message)});
-        navigation.goBack();
+    const deleteGift = async () => {
+        if (deleting) return;
+        setDeleting(true);
+        setActionError('');
+        try {
+            await apiCall(`gifts/${id}`, { method: 'DELETE' });
+            navigation.goBack();
+        } catch (err) {
+            setActionError(err instanceof Error ? err.message : 'Couldn’t delete the gift.');
+        } finally {
+            setDeleting(false);
+        }
     };
 
-    if (loading) return <View><Text>Loading...</Text></View>;
+    const changeReservation = async () => {
+        if (reservationBusy.current || (gift?.reservation !== 'available' && gift?.reservation !== 'mine')) return;
+        reservationBusy.current = true;
+        setReserving(true);
+        setActionError('');
+        try {
+            const action = gift.reservation === 'mine' ? 'unreserve' : 'reserve';
+            const { reservation } = await apiCall<{ reservation: GiftReservation }>(`gifts/${id}/${action}`, { method: 'PATCH' });
+            setGift(current => current?.id === id ? { ...current, reservation } : current);
+        } catch (err) {
+            setActionError(err instanceof Error ? err.message : 'Couldn’t update this reservation. Try again.');
+            setRetry(value => value + 1);
+        } finally {
+            reservationBusy.current = false;
+            setReserving(false);
+        }
+    };
+
+    const canEdit = role === 'owner' || role === 'editor';
+    const reservation = role === 'viewer' || role === 'editor' ? gift?.reservation : undefined;
+    const productLink = gift?.url?.trim();
+    const openProduct = async () => {
+        if (!productLink || !/^https?:\/\//i.test(productLink)) return;
+        setActionError('');
+        try { await Linking.openURL(productLink); }
+        catch { setActionError('Couldn’t open the product link.'); }
+    };
+    const price = formatGiftPrice(gift?.price);
+    const priority = gift?.priority ? PRIORITY_LABELS[gift.priority] : undefined;
+    const metrics = [
+        { label: 'Quantity', value: String(gift?.quantity ?? 1) },
+        ...(price ? [{ label: 'Price', value: price }] : []),
+        ...(priority ? [{ label: 'Priority', value: priority }] : []),
+    ];
 
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top']}>
-            <View style={styles.container}>
-                <Text style={styles.header}>{gift?.name}</Text>
-                <Image source={ { uri: gift?.image_url }} resizeMode="contain" style={styles.giftImage} />
-
-                <TouchableOpacity onPress={() => deleteGift(id)}><TrashIcon color={COLORS.onyx} size={20} /></TouchableOpacity>
-            </View>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+            <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+                <View style={styles.intro}>
+                    <CollectionBack label="Back to list" styles={styles} onPress={() => navigation.goBack()} />
+                    <Text accessibilityRole="header" style={styles.header}>{gift?.name || 'Gift details'}</Text>
+                </View>
+                {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gift" /> : loadError ? (
+                    <View style={styles.card}>
+                        <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>
+                        <CollectionButton label="Try again" styles={styles} onPress={() => setRetry(value => value + 1)} />
+                    </View>
+                ) : gift ? (
+                    <>
+                        {photoUri ? (
+                            <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="contain" accessibilityLabel="Gift photo"
+                                onError={() => setPhotoUri(undefined)} />
+                        ) : null}
+                        <View style={styles.card}>
+                            <View style={styles.metaRow}>
+                                {metrics.map(metric => <View key={metric.label} style={styles.metaChip}>
+                                    <Text style={styles.caption}>{metric.label}</Text>
+                                    <Text style={styles.cardTitle}>{metric.value}</Text>
+                                </View>)}
+                            </View>
+                            {gift.description ? <><Text style={styles.cardTitle}>Notes</Text><Text style={styles.muted}>{gift.description}</Text></> : null}
+                            {productLink && /^https?:\/\//i.test(productLink) ? (
+                                <CollectionButton label="Open product link" styles={styles} onPress={openProduct} />
+                            ) : null}
+                        </View>
+                        <View style={styles.footer}>
+                            {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
+                            {reservation ? (
+                                <View style={styles.card} accessibilityLiveRegion="polite">
+                                    <Text style={styles.cardTitle}>
+                                        {reservation === 'mine' ? 'Reserved by you' : reservation === 'taken' ? 'Already reserved' : 'Available to reserve'}
+                                    </Text>
+                                    <Text style={styles.muted}>
+                                        {reservation === 'taken' ? 'Someone else has this gift covered.' :
+                                            'Reservations are hidden from the list owner.'}
+                                    </Text>
+                                    {reservation !== 'taken' ? (
+                                        <CollectionButton label={reserving ? 'Updating…' : reservation === 'mine' ? 'Release reservation' : 'Reserve gift'}
+                                            tone={reservation === 'mine' ? 'secondary' : 'primary'} styles={styles} disabled={reserving} onPress={changeReservation} />
+                                    ) : null}
+                                </View>
+                            ) : null}
+                            {canEdit && !confirmDelete ? <CollectionButton label="Edit gift" styles={styles}
+                                onPress={() => navigation.navigate('AddGift', { editGift: gift })} /> : null}
+                            {canEdit && (confirmDelete ? (
+                                <View style={styles.card}>
+                                    <Text style={styles.cardTitle}>Delete this gift?</Text>
+                                    <Text style={styles.muted}>This removes it from the list.</Text>
+                                    <View style={styles.secondaryRow}>
+                                        <CollectionButton label="Keep gift" styles={styles} style={styles.rowAction} disabled={deleting}
+                                            onPress={() => { setConfirmDelete(false); setActionError(''); }} />
+                                        <CollectionButton label={deleting ? 'Deleting…' : 'Delete gift'} tone="danger" styles={styles}
+                                            style={styles.rowAction} disabled={deleting} onPress={deleteGift} />
+                                    </View>
+                                </View>
+                            ) : <CollectionButton label="Delete gift…" tone="quietDanger" styles={styles} onPress={() => setConfirmDelete(true)} />)}
+                        </View>
+                    </>
+                ) : null}
+            </ScrollView>
         </SafeAreaView>
-    )
-}
+    );
+};
 
 export default GiftDetailsPage;

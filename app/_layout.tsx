@@ -4,7 +4,7 @@ import { Provider, useSelector } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor, RootState } from '@/store';
 import { StatusBar } from "expo-status-bar";
-import { ThemeProvider, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import HomePage from "./index";
 import NotFoundScreen from './+not-found';
@@ -80,12 +80,12 @@ export default function RootLayout() {
 		<Provider store={store}>
 			<PersistGate loading={<ActivityIndicator/>} persistor={persistor}>
 				<SafeAreaProvider>
-					<ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+					<NavigationContainer theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
 						<Stack.Navigator initialRouteName='Main'>
 							{Screens.map(({ name, component, options }) => (<Stack.Screen key={name} name={name} component={component} options={options} />))}
 						</Stack.Navigator>
 						<StatusBar style="auto" />
-					</ThemeProvider>
+					</NavigationContainer>
 				</SafeAreaProvider>
 			</PersistGate>
 		</Provider>

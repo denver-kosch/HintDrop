@@ -1,54 +1,99 @@
-import { View, Text, TextInput, TouchableOpacity } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useState } from 'react';
 import { useCreateListStyles } from '@/styles';
 import apiCall from '@/services/apiCall';
 import { useAppNavigation } from '@/hooks/appNav';
 
 type NewListResponse = {
     success: boolean;
-    listId: number
+    listId: number;
 };
 
 const CreateList = () => {
-    const [name, setName] = useState('');
     const styles = useCreateListStyles();
-    const [description, setDescription] = useState('');
     const navigation = useAppNavigation();
+    const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const [shareable, setShareable] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const submitting = useRef(false);
+    const canSubmit = Boolean(name.trim()) && !saving;
 
     const createList = async () => {
-        const newList = await apiCall<NewListResponse>('lists', {body: { name, description }, method: 'POST' });
-        if (newList.success) {
-            setName('');
-            setDescription('');
-            navigation.replace('ListDetail', { id: newList.listId });
+        if (!canSubmit || submitting.current) return;
+        submitting.current = true;
+        setSaving(true);
+        setError('');
+        try {
+            const { listId } = await apiCall<NewListResponse>('lists', {
+                body: { name: name.trim(), description: description.trim(), is_shareable: shareable },
+                method: 'POST',
+            });
+            navigation.replace('ListDetail', { id: listId });
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not create the list. Try again.');
+        } finally {
+            submitting.current = false;
+            setSaving(false);
         }
     };
-    
+
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top']}>
-            <View style={styles.container}>
-                <Text style={styles.header}>Create List</Text>
-                <View style={styles.form}>
-                <TextInput
-                    style={styles.input}
-                    placeholder="List Name"
-                    onChangeText={text => setName(text)}
-                    value={name}
-                />
-                <TextInput
-                    style={styles.input}
-                    placeholder="Description"
-                    onChangeText={text => setDescription(text)}
-                    value={description}
-                />
-                <TouchableOpacity style={styles.button} onPress={createList}>
-                    <Text style={styles.buttonText}>Create List</Text>
-                </TouchableOpacity>
-                </View>
-            </View>
+        <SafeAreaView style={styles.safeArea}>
+            <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+                    <View style={styles.intro}>
+                        <Text style={styles.header} accessibilityRole="header">Create a list</Text>
+                        <Text style={styles.hint}>Start with a name. You can add gifts right after.</Text>
+                    </View>
+                    <View style={styles.form}>
+                        <View style={styles.field}>
+                            <Text style={styles.label}>List name</Text>
+                            <TextInput
+                                style={styles.input} placeholder="e.g., Birthday wishlist" placeholderTextColor={styles.placeholder.color}
+                                accessibilityLabel="List name" maxLength={255} value={name} onChangeText={setName} editable={!saving}
+                            />
+                        </View>
+                        <View style={styles.field}>
+                            <Text style={styles.label}>Description (optional)</Text>
+                            <TextInput
+                                style={[styles.input, styles.multiline]} placeholder="What’s this list for?" placeholderTextColor={styles.placeholder.color}
+                                accessibilityLabel="Description (optional)" value={description} onChangeText={setDescription} multiline editable={!saving}
+                            />
+                        </View>
+                        <View style={styles.privacy}>
+                            <View style={styles.privacyText}>
+                                <Text style={styles.label}>Allow sharing later</Text>
+                                <Text style={styles.hint}>{shareable ? 'No one gets access until you share it.' : 'Only you can see this list.'}</Text>
+                            </View>
+                            <Switch
+                                accessibilityLabel="Allow sharing later" value={shareable} onValueChange={setShareable} disabled={saving}
+                                trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }}
+                                thumbColor={styles.switchThumb.color}
+                            />
+                        </View>
+                        {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
+                        <View style={styles.actions}>
+                            <TouchableOpacity
+                                style={[styles.button, !canSubmit && styles.disabled]} accessibilityRole="button"
+                                accessibilityState={{ disabled: !canSubmit, busy: saving }} disabled={!canSubmit} onPress={createList}
+                            >
+                                <Text style={styles.buttonText}>{saving ? 'Creating…' : 'Create list'}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.secondaryButton} accessibilityRole="button" disabled={saving}
+                                onPress={() => navigation.goBack()}
+                            >
+                                <Text style={styles.secondaryButtonText}>Cancel</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
-    )
+    );
 };
 
 export default CreateList;

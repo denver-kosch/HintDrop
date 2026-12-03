@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { AuthResponse, LoginPageProps, RegisterPageProps } from '@/types';
 import { useLoginStyles } from '@/styles';
 import useAvailabilityCheck from '@/hooks/useAvailablityCheck';
-import UsernameStatusIndicator from '@/components/usernameStatusIndicator';
+import UsernameStatusIndicator from '@/components/UsernameStatusIndicator';
 import { login } from '@/services/storeFuncs';
 import { useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';

@@ -1,6 +1,6 @@
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { UserState } from "./store";
-import { HomeStylesProps, ListDetailStylesProps, ListStylesProps, LoginStylesProps, ProfileStylesProps } from "./styles";
+import { ListDetailStylesProps, ListStylesProps, LoginStylesProps, ProfileStylesProps } from "./styles";
 
 export type RootStackParamList = {
     Main: { screen: "Home" | "List" | "Profile" | "Login" };
@@ -10,7 +10,7 @@ export type RootStackParamList = {
     EditProfile: undefined;
     Register: undefined;
     GiftDetail: { id: number };
-    AddGift: { listId: number };
+    AddGift: { listId: number; editGift?: never } | { editGift: Gift; listId?: never };
 };
 
 export type LoginPageProps = {
@@ -20,11 +20,6 @@ export type LoginPageProps = {
 
 export type RegisterPageProps = LoginPageProps & {
   setIsLogin: React.Dispatch<React.SetStateAction<boolean>>;
-};
-
-export type HomePageProps = {
-    styles: HomeStylesProps;
-    name: string | null;
 };
 
 export type GiftRowProps = {
@@ -97,14 +92,17 @@ export type EditProfileModalProps = ModalProps & {
 
 export type NotificationsModalProps = ModalProps;
 
-export type ShareListModalProps = ModalProps & {
-    listId: number;
+export type ShareListModalProps = {
+    onClose: () => void;
+    list: List;
 };
 
 export type PasswordModalProps = ModalProps;
 
-export type EditListModalProps = ModalProps & {
-  fetchList: () => void;
+export type EditListModalProps = {
+    list: List;
+    onClose: () => void;
+    onSaved: (changes: Partial<Pick<List, 'name' | 'description' | 'is_shareable'>>) => void;
 };
 
 export type PFPModalProps = ModalProps & {
@@ -126,9 +124,14 @@ export type List = {
     name?: string;
     description?: string;
     is_shareable?: boolean;
-    owner?: string;
+    owner?: string | null;
     role?: string;
+    pinned_at?: string | null;
 };
+
+export type GiftReservation = 'available' | 'mine' | 'taken';
+
+export type GiftPriority = 'low' | 'medium' | 'high';
 
 export type Gift = {
     id: number;
@@ -138,6 +141,6 @@ export type Gift = {
     url?: string;
     image_url?: string;
     quantity?: number;
-    priority?: number;
-    reservedBy?: UserProfile;
+    priority?: GiftPriority | null;
+    reservation?: GiftReservation;
 };

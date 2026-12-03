@@ -1,81 +1,176 @@
-import { View, Text, TouchableOpacity, FlatList, Alert } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useListDetailStyles } from '@/styles';
-import { useCallback, useState } from 'react';
-import { List, Gift, GiftRowProps, ListOptionProps } from '@/types';
-import { useFocusEffect } from '@react-navigation/native';
-import apiCall from '@/services/apiCall';
+import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
+import { CollectionBack, CollectionButton, CollectionRow, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
 import EditListModal from '@/components/modals/editListModal';
-import { useAppNavigation } from '@/hooks/appNav';
 import ShareListModal from '@/components/modals/shareListModal';
+import { useAppNavigation } from '@/hooks/appNav';
+import apiCall from '@/services/apiCall';
+import { useListDetailStyles } from '@/styles';
+import type { Gift, List, RootStackParamList } from '@/types';
 
-const GiftRow = ({gift, styles, navigation}: GiftRowProps) => (
-    <View style={styles.gift}>
-        <Text style={styles.text} onPress={() => { navigation.navigate("GiftDetail", { id: gift.id })}}>{gift.name}</Text>
-    </View>
-);
-
-const ListOption = ({option, styles}: ListOptionProps) => <TouchableOpacity onPress={option.fn} style={styles.option}><Text style={styles.optionText} >{option.name}</Text></TouchableOpacity>;
-
-const ListDetailsPage = ({ route }: any) => {
-    const { id } = route.params;
+const ListDetailsPage = () => {
+    const { id } = useRoute<RouteProp<RootStackParamList, 'ListDetail'>>().params;
     const navigation = useAppNavigation();
     const styles = useListDetailStyles();
     const [list, setList] = useState<List | null>(null);
     const [gifts, setGifts] = useState<Gift[]>([]);
-    const [loading, setLoading] = useState<Boolean>(false);
-    const [editModalVisible, setEditModalVisible] = useState(false);
-    const [shareModalVisible, setShareModalVisible]= useState(false);
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [deleteError, setDeleteError] = useState('');
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [editVisible, setEditVisible] = useState(false);
+    const [shareVisible, setShareVisible] = useState(false);
+    const [pinBusy, setPinBusy] = useState(false);
+    const [pinError, setPinError] = useState('');
+    const pinSubmitting = useRef(false);
 
-    const fetchList = async () => {
+    const fetchList = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
-        await apiCall(`/lists/${id}`)
-        .then((listContent: any) => {
-            setGifts(listContent.gifts);
-            setList(listContent.list);
-        }).catch(err => console.error("Error getting list details:", err))
-        .finally(() => setLoading(false));
-    };
+        setLoadError('');
+        try {
+            const result = await apiCall<{ list: List; gifts: Gift[] }>(`lists/${id}`, { signal });
+            if (!signal?.aborted) {
+                setList(result.list);
+                setGifts(result.gifts);
+            }
+        } catch {
+            if (!signal?.aborted) setLoadError('Couldn’t load this list.');
+        } finally {
+            if (!signal?.aborted) setLoading(false);
+        }
+    }, [id]);
+
+    useFocusEffect(useCallback(() => {
+        const controller = new AbortController();
+        void fetchList(controller.signal);
+        return () => controller.abort();
+    }, [fetchList]));
 
     const deleteList = async () => {
-		await apiCall(`lists/${id}`, { method: "DELETE" }).catch(error => {Alert.alert('Failed to delete', error.message)});
-		navigation.goBack();
-	};
-    
+        if (deleting) return;
+        setDeleting(true);
+        setDeleteError('');
+        try {
+            await apiCall(`lists/${id}`, { method: 'DELETE' });
+            navigation.goBack();
+        } catch (err) {
+            setDeleteError(err instanceof Error ? err.message : 'Couldn’t delete the list.');
+        } finally {
+            setDeleting(false);
+        }
+    };
 
-    useFocusEffect(useCallback(() => {fetchList()}, [route]));
-
-
-    const options = [
-        {name: "Add Item", fn: () => navigation.navigate("AddGift", { listId: id })},
-        {name: "Edit", fn: () => setEditModalVisible(true)},
-        {name: "Share", fn: () => setShareModalVisible(true)},
-        {name: "Delete List", fn: deleteList}
-    ];
-
-    if (loading) return <View><Text>Loading...</Text></View>;
-
+    const togglePin = async () => {
+        if (!list || pinSubmitting.current) return;
+        pinSubmitting.current = true;
+        setPinBusy(true);
+        setPinError('');
+        try {
+            const { pinned_at } = await apiCall<{ pinned_at: string | null }>(`lists/${id}/pin`, {
+                method: 'PATCH', body: { pinned: !list.pinned_at },
+            });
+            setList(current => current?.id === list.id ? { ...current, pinned_at } : current);
+        } catch {
+            setPinError('Couldn’t update this shortcut. Try again.');
+        } finally {
+            pinSubmitting.current = false;
+            setPinBusy(false);
+        }
+    };
+    const isOwner = list?.role === 'owner';
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top']}>
-            <View style={styles.container}>
-                <Text style={styles.header}>{list?.name}</Text>
-                
-                {list?.role === "owner" ? <View style={styles.optionsRow}>
-                    {options.map((option, idx) => <ListOption key={idx} option={option} styles={styles} />)}
-                </View> : <View style={{marginTop: "6%"}}/>}
-
-                <EditListModal visible={editModalVisible} onClose={() => setEditModalVisible(false)} fetchList={fetchList} />
-
-                <ShareListModal visible={shareModalVisible} onClose={() => setShareModalVisible(false)} listId={id}/>
-
-                <FlatList style={styles.giftContainer}
-                    data={gifts}
-                    keyExtractor={(gift) => String(gift.id)}
-                    renderItem={({ item }) => <GiftRow gift={item} styles={styles} navigation={navigation} />}
-                />
-            </View>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+            <FlatList
+                style={styles.container}
+                contentContainerStyle={styles.content}
+                data={loading || loadError ? [] : gifts}
+                keyExtractor={gift => String(gift.id)}
+                ListHeaderComponent={
+                    <>
+                        <View style={styles.intro}>
+                            <View style={styles.listHeaderActions}>
+                                <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
+                                {list && !loading && !loadError ? <CollectionButton label={list.pinned_at ? 'Unpin list' : 'Pin to Home'}
+                                    styles={styles} disabled={pinBusy} onPress={togglePin} /> : null}
+                            </View>
+                            {pinError ? <Text accessibilityRole="alert" style={styles.errorText}>{pinError}</Text> : null}
+                            <Text accessibilityRole="header" style={styles.header}>{list?.name || 'Gift list'}</Text>
+                            {list?.description ? <Text style={styles.muted}>{list.description}</Text> : null}
+                        </View>
+                        {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gifts" /> : loadError ? (
+                            <View style={styles.card}>
+                                <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>
+                                <CollectionButton label="Try again" styles={styles} onPress={() => { void fetchList(); }} />
+                            </View>
+                        ) : (
+                            <>
+                                {isOwner ? (
+                                    <View style={styles.actions}>
+                                        <CollectionButton label="+ Add gift" tone="primary" styles={styles} onPress={() => navigation.navigate('AddGift', { listId: id })} />
+                                        <View style={styles.secondaryRow}>
+                                            <CollectionButton label="Edit list" styles={styles} style={styles.rowAction} onPress={() => setEditVisible(true)} />
+                                            <CollectionButton label="Share" styles={styles} style={styles.rowAction} onPress={() => setShareVisible(true)} />
+                                        </View>
+                                    </View>
+                                ) : null}
+                                <View style={styles.sectionHeader}>
+                                    <Text accessibilityRole="header" style={styles.sectionTitle}>Gifts</Text>
+                                    <Text style={styles.count}>{gifts.length}</Text>
+                                </View>
+                            </>
+                        )}
+                    </>
+                }
+                ListEmptyComponent={!loading && !loadError ? (
+                    <View style={styles.card}>
+                        <Text style={styles.cardTitle}>No gifts yet</Text>
+                        <Text style={styles.muted}>{isOwner ? 'Add a gift to get this list started.' : 'There’s nothing on this list yet.'}</Text>
+                    </View>
+                ) : undefined}
+                renderItem={({ item }) => {
+                    const details = [formatGiftPrice(item.price), item.quantity && item.quantity > 1 ? `Qty ${item.quantity}` : undefined,
+                        item.priority ? PRIORITY_LABELS[item.priority] : undefined,
+                        item.reservation === 'mine' ? 'Reserved by you' : item.reservation === 'taken' ? 'Reserved' : undefined].filter(Boolean).join(' · ');
+                    return <CollectionRow title={item.name || 'Untitled gift'} subtitle={details || undefined} styles={styles}
+                        onPress={() => navigation.navigate('GiftDetail', { id: item.id })} />;
+                }}
+                ListFooterComponent={!loading && !loadError && isOwner ? (
+                    <View style={styles.footer}>
+                        {confirmDelete ? (
+                            <View style={styles.card}>
+                                <Text style={styles.cardTitle}>Delete this list?</Text>
+                                <Text style={styles.muted}>This removes the list and its gifts.</Text>
+                                {deleteError ? <Text accessibilityRole="alert" style={styles.errorText}>{deleteError}</Text> : null}
+                                <View style={styles.secondaryRow}>
+                                    <CollectionButton label="Keep list" styles={styles} style={styles.rowAction} disabled={deleting}
+                                        onPress={() => { setConfirmDelete(false); setDeleteError(''); }} />
+                                    <CollectionButton label={deleting ? 'Deleting…' : 'Delete list'} tone="danger" styles={styles}
+                                        style={styles.rowAction} disabled={deleting} onPress={deleteList} />
+                                </View>
+                            </View>
+                        ) : <CollectionButton label="Delete list…" tone="quietDanger" styles={styles} onPress={() => setConfirmDelete(true)} />}
+                    </View>
+                ) : undefined}
+            />
+            {isOwner ? (
+                <>
+                    {list && editVisible ? (
+                        <EditListModal key={list.id} list={list} onClose={() => setEditVisible(false)}
+                            onSaved={changes => {
+                                setList(current => current?.id === list.id ? { ...current, ...changes } : current);
+                                setEditVisible(false);
+                            }} />
+                    ) : null}
+                    {list && shareVisible ? (
+                        <ShareListModal key={list.id} onClose={() => setShareVisible(false)} list={list} />
+                    ) : null}
+                </>
+            ) : null}
         </SafeAreaView>
-    )
+    );
 };
 
 export default ListDetailsPage;

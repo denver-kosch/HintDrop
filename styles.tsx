@@ -29,6 +29,8 @@ export const COLORS = {
 	muted: '#B8BCC8',
 
 	crayolaBlue: '#0075F2',
+	actionBlue: '#0064D1',
+	accentInk: '#0058B8',
 	glowBlue: '#35B7FF',
 	aqua: '#72E6FF',
 	lavender: '#BDA4FF',
@@ -256,18 +258,6 @@ const createNotFoundStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) 
 	})
 };
 
-const createHomeStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
-	const base = createBaseStyles(colorScheme, insets);
-
-	return StyleSheet.create({
-		safeArea: base.safeArea,
-		scrollView: base.scrollView,
-		scrollContent: base.scrollContent,
-		header: base.header,
-		text: base.text,
-	});
-};
-
 const createLoginStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
 
@@ -363,158 +353,180 @@ const createProfileStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) =
 	});
 };
 
-const createListStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+const createCollectionStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+	const base = createBaseStyles(colorScheme, insets);
+	const theme = getTheme(colorScheme);
+	const danger = theme.isDark ? COLORS.danger : '#9E2144';
+
+	return StyleSheet.create({
+		safeArea: base.safeArea,
+		container: { ...base.screen, width: '100%', maxWidth: 680, alignSelf: 'center' },
+		content: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.lg, paddingBottom: withSafeBottom(insets, SPACING.xxl) },
+		intro: { gap: SPACING.sm, marginBottom: SPACING.xl },
+		header: { ...base.header, marginBottom: 0 },
+		sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, marginTop: SPACING.lg, marginBottom: SPACING.md },
+		sectionTitle: { ...base.text, fontSize: 20, fontWeight: '700', flexShrink: 1 },
+		muted: { ...base.mutedText, fontSize: 14, lineHeight: 20 },
+		text: base.text,
+		card: { ...base.card, padding: SPACING.lg, gap: SPACING.sm, elevation: 2, shadowOpacity: 0.05 },
+		tappableCard: { ...base.card, minHeight: 64, padding: SPACING.lg, marginBottom: SPACING.sm, gap: SPACING.md, flexDirection: 'row', alignItems: 'center', elevation: 2, shadowOpacity: 0.05 },
+		cardContent: { flex: 1, minWidth: 0, gap: SPACING.xs },
+		cardTitle: { ...base.text, fontWeight: '700', fontSize: 17 },
+		pressed: { opacity: 0.75 },
+		caption: { ...base.mutedText, fontSize: 13 },
+		count: { ...base.mutedText, fontSize: 13, textAlign: 'center', borderRadius: RADIUS.round, paddingVertical: SPACING.xs, paddingHorizontal: SPACING.sm, backgroundColor: theme.inputBackground },
+		chevron: { color: theme.mutedText },
+		accent: { color: theme.isDark ? COLORS.glowBlue : COLORS.accentInk },
+		actions: { gap: SPACING.sm },
+		secondaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+		rowAction: { flexGrow: 1, flexBasis: 112 },
+		button: { ...base.button, backgroundColor: COLORS.actionBlue, shadowOpacity: 0.1, elevation: 2 },
+		buttonText: base.buttonText,
+		secondaryButton: { ...base.secondaryButton, backgroundColor: theme.surface },
+		secondaryButtonText: base.secondaryButtonText,
+		back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: SPACING.xs, minHeight: 44, paddingRight: SPACING.md },
+		backText: { ...base.text, color: theme.isDark ? COLORS.glowBlue : COLORS.accentInk, fontWeight: '600' },
+		status: { paddingVertical: SPACING.lg, alignItems: 'flex-start', gap: SPACING.sm },
+		errorText: { ...base.text, color: danger, fontSize: 14 },
+		dangerButton: { ...base.secondaryButton, backgroundColor: theme.surface, borderColor: danger },
+		quietDanger: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: SPACING.lg },
+		dangerText: { ...base.secondaryButtonText, color: danger },
+		footer: { gap: SPACING.md, marginTop: SPACING.xl },
+		photo: { width: '100%', height: 220, borderRadius: RADIUS.lg, backgroundColor: theme.surface, marginBottom: SPACING.lg },
+		metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+		metaChip: { backgroundColor: theme.inputBackground, borderRadius: RADIUS.md, paddingVertical: SPACING.sm, paddingHorizontal: SPACING.md, flexGrow: 1, flexBasis: 100, gap: SPACING.xs },
+	});
+};
+
+const createHomeStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+    const collection = createCollectionStyles(colorScheme, insets);
+    const theme = getTheme(colorScheme);
+
+    return StyleSheet.create({
+        ...collection,
+        homeContent: { ...collection.content, gap: SPACING.xl },
+        homeIntro: { gap: SPACING.xs },
+        homeBrand: { ...collection.caption, color: collection.accent.color, fontWeight: '700' },
+        homeHero: { ...collection.card, padding: SPACING.xl, gap: SPACING.md, borderColor: theme.isDark ? '#33506A' : '#B7D6F5' },
+        homeHeroTitle: { ...collection.cardTitle, fontSize: 25 },
+        homeSection: { gap: SPACING.sm },
+        homeDestination: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+        homeChange: { minHeight: 44, minWidth: 48, justifyContent: 'center' },
+        homeRecent: { ...collection.tappableCard, minHeight: 100, padding: SPACING.xl, marginBottom: 0 },
+        homeRecentTitle: { ...collection.cardTitle, fontSize: 22 },
+        homeRecentLabel: { ...collection.caption, color: collection.accent.color, fontWeight: '600' },
+    });
+};
+
+const createListStyles = createCollectionStyles;
+
+const createEntryFormStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
 	const theme = getTheme(colorScheme);
 
 	return StyleSheet.create({
 		safeArea: base.safeArea,
-		container: {
-			...base.screen,
-			alignItems: 'center',
-			paddingHorizontal: SPACING.lg,
-			paddingBottom: withSafeBottom(insets),
-		} satisfies ViewStyle,
-		header: {
-			...base.header,
-			flex: 1,
-			fontSize: 48,
-			marginBottom: 0,
-		} satisfies TextStyle,
-		text: base.text,
-		listPreview: {
-			...base.card,
-			padding: SPACING.xl,
-			marginHorizontal: SPACING.md,
-			marginVertical: SPACING.sm,
-		} satisfies ViewStyle,
-		listName: {
-			color: theme.text,
-			fontSize: 20,
-			fontWeight: 'bold',
-		} satisfies TextStyle,
-		listDescription: {
-			color: theme.mutedText,
-			fontSize: 16,
-			marginTop: SPACING.xs,
-		} satisfies TextStyle,
-		listOwner: {
-			color: theme.mutedText,
-			fontSize: 14,
-			marginTop: SPACING.sm,
-		} satisfies TextStyle,
-		listLastUpdated: {
-			color: theme.mutedText,
-			fontSize: 14,
-			marginTop: SPACING.xs,
-		} satisfies TextStyle,
-		listBlock: {
-			...base.card,
-			width: '100%',
-			flex: 1,
-			minHeight: 180,
-			marginVertical: SPACING.lg,
-			overflow: 'hidden',
-		} satisfies ViewStyle,
-		topBar: {
-			flexDirection: 'row',
-			alignItems: 'center',
-			width: '100%',
-			gap: SPACING.md,
-			paddingTop: SPACING.md,
-		} satisfies ViewStyle,
+		screen: base.screen,
+		scrollContent: { ...base.scrollContent, alignItems: 'center' },
+		intro: { width: '100%', maxWidth: 460, gap: SPACING.sm, marginBottom: SPACING.lg },
+		header: { ...base.header, marginBottom: 0 },
+		hint: { ...base.mutedText, fontSize: 14 },
+		form: { ...base.card, width: '100%', maxWidth: 460, padding: SPACING.lg, gap: SPACING.lg },
+		field: { flex: 1, minWidth: 0, gap: SPACING.sm },
+		label: { ...base.text, fontWeight: '600' },
+		input: base.input,
+		placeholder: { color: theme.mutedText },
+		multiline: { minHeight: 96, paddingTop: SPACING.md, paddingBottom: SPACING.md, textAlignVertical: 'top' },
+		row: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+		numberField: { minWidth: 110 },
+		quantityField: { minWidth: 156 },
+		stepper: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+		stepInput: { flex: 1, minWidth: 0, width: 'auto', paddingHorizontal: SPACING.xs, textAlign: 'center' },
+		stepButton: { ...base.secondaryButton, minWidth: 44, paddingHorizontal: SPACING.sm },
+		privacy: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+		privacyText: { flex: 1, gap: SPACING.xs },
+		switchTrack: { backgroundColor: theme.border, color: theme.accent },
+		switchThumb: { color: COLORS.white },
+		segmentTrack: { flexDirection: 'row', backgroundColor: theme.inputBackground, borderRadius: RADIUS.md, overflow: 'hidden' },
+		segment: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: SPACING.sm },
+		segmentPill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: RADIUS.md, backgroundColor: theme.elevatedSurface, borderColor: theme.accent, borderWidth: 2 },
+		preview: { width: '100%', height: 144, borderRadius: RADIUS.md, backgroundColor: theme.inputBackground },
+		actions: { gap: SPACING.sm },
 		button: base.button,
 		buttonText: base.buttonText,
-		plusButton: {
-			...base.button,
-			width: 48,
-			height: 48,
-			borderRadius: RADIUS.round,
-			paddingHorizontal: 0,
-			paddingVertical: 0,
-		} satisfies ViewStyle,
-		plusButtonText: {
-			...base.buttonText,
-			fontSize: 28,
-			lineHeight: 30,
-		} satisfies TextStyle,
-		emptyState: {
-			...base.text,
-			padding: SPACING.lg,
-			textAlign: 'center',
-		} satisfies TextStyle,
 		secondaryButton: base.secondaryButton,
 		secondaryButtonText: base.secondaryButtonText,
-		blockHeader: {
-			color: theme.text,
-			fontSize: 32,
-			fontWeight: 'bold',
-			width: '100%',
-			textAlign: 'left',
-			paddingHorizontal: SPACING.xl,
-			paddingTop: SPACING.lg,
-			paddingBottom: SPACING.sm,
-		} satisfies TextStyle,
+		disabled: { opacity: 0.55 },
+		errorText: { ...base.errorText, marginBottom: 0, textAlign: 'left', color: theme.isDark ? COLORS.danger : '#9E2144' },
 	});
 };
 
-const createCreateListStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
-	const base = createBaseStyles(colorScheme, insets);
+const createCreateListStyles = createEntryFormStyles;
 
-	return StyleSheet.create({
-		safeArea: base.safeArea,
-		container: base.container,
-		header: base.centeredHeader,
-		text: base.text,
-		input: base.input,
-		button: base.button,
-		buttonText: base.buttonText,
-		form: {
-			...base.card,
-			width: '100%',
-			maxWidth: 460,
-			padding: SPACING.xl,
-			gap: SPACING.lg,
-		} satisfies ViewStyle,
-	});
+const createListModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+    const form = createEntryFormStyles(colorScheme, insets);
+    const theme = getTheme(colorScheme);
+    const shade = theme.isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(16, 16, 20, 0.56)';
+
+    return StyleSheet.create({
+        ...form,
+        dialogBackdrop: {
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            backgroundColor: shade,
+            paddingHorizontal: SPACING.lg,
+            paddingTop: Math.max(insets.top, SPACING.lg),
+            paddingBottom: Math.max(insets.bottom, SPACING.lg),
+        } satisfies ViewStyle,
+        dialogCard: { ...form.form, maxHeight: '100%', flexShrink: 1, padding: 0, gap: 0, borderRadius: RADIUS.xl } satisfies ViewStyle,
+        dialogScroll: { flexGrow: 0, flexShrink: 1 } satisfies ViewStyle,
+        dialogContent: { padding: SPACING.lg, gap: SPACING.lg },
+        dialogIntro: { gap: SPACING.xs },
+        dialogTitle: { ...form.header, fontSize: 26 },
+        dialogField: { gap: SPACING.sm },
+        dialogPrivacy: {
+            ...form.privacy,
+            borderWidth: 1,
+            borderColor: theme.border,
+            borderRadius: RADIUS.md,
+            padding: SPACING.md,
+        } satisfies ViewStyle,
+        dialogButton: { ...form.button, backgroundColor: COLORS.actionBlue },
+        recipientInfo: { gap: SPACING.md, padding: SPACING.md, borderWidth: 1, borderColor: theme.border, borderRadius: RADIUS.md },
+        recipientIdentity: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+        recipientResults: { gap: SPACING.sm },
+        recipientRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            minHeight: 52,
+            gap: SPACING.md,
+            padding: SPACING.sm,
+            borderWidth: 1,
+            borderColor: theme.border,
+            borderRadius: RADIUS.md,
+        } satisfies ViewStyle,
+        recipientAvatar: {
+            width: 36, height: 36, borderRadius: RADIUS.round, overflow: 'hidden',
+            backgroundColor: theme.elevatedSurface, alignItems: 'center', justifyContent: 'center',
+        } satisfies ViewStyle,
+        recipientPhoto: { position: 'absolute', width: 36, height: 36, borderRadius: RADIUS.round } satisfies ImageStyle,
+        memberIdentity: { flex: 1, minWidth: 0, gap: SPACING.xs },
+        memberRemove: { minHeight: 44, paddingHorizontal: SPACING.sm, justifyContent: 'center' },
+        dialogDangerButton: { ...form.secondaryButton, borderColor: theme.isDark ? COLORS.danger : '#9E2144' },
+        dialogDangerText: { ...form.secondaryButtonText, color: theme.isDark ? COLORS.danger : '#9E2144', fontSize: 14 },
+        recipientInitial: { ...form.label, fontSize: 14 },
+        recipientUsername: { ...form.label, flex: 1, minWidth: 0 },
+        recipientAccent: { ...form.label, fontSize: 14, color: theme.isDark ? COLORS.glowBlue : COLORS.accentInk },
+    });
 };
 
-const createListDetailStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
-	const base = createBaseStyles(colorScheme, insets);
-
-	return StyleSheet.create({
-		safeArea: base.safeArea,
-		container: base.container,
-		header: base.centeredHeader,
-		text: base.text,
-		optionsRow: {
-			flexDirection: 'row',
-			width: '75%',
-			justifyContent: 'space-between',
-			height: "auto",
-			borderColor: 'black',
-			borderWidth: 1,
-		},
-		option: {
-			padding: 10,
-			width: `${100/4}%`,
-			borderColor: 'gray',
-			borderWidth: 1,
-			height: '100%',
-		},
-		optionText: {
-			...base.text,
-			fontSize: 20,
-			textAlign: 'center',
-		},
-		giftContainer: {
-
-		},
-		gift: {
-
-		},
-	});
-};
+const createListDetailStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => ({
+    ...createCollectionStyles(colorScheme, insets),
+    ...StyleSheet.create({
+        listHeaderActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+    }),
+});
 
 const createModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
@@ -655,57 +667,12 @@ const createUSIStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	});
 };
 
-const createGiftDetailStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
-	const base = createBaseStyles(colorScheme, insets);
+const createGiftDetailStyles = createCollectionStyles;
 
-	return StyleSheet.create({
-		safeArea: base.safeArea,
-		container: base.container,
-		header: base.centeredHeader,
-		text: base.text,
-		giftImage: {
-			height: 125,
-			width: "100%",
-		} satisfies ImageStyle,
-	});
-};
+const createAddGiftStyles = createEntryFormStyles;
 
-const createAddGiftStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
-	const base = createBaseStyles(colorScheme, insets);
-
-	return StyleSheet.create({
-		safeArea: base.safeArea,
-		container: base.container,
-		header: base.centeredHeader,
-		text: base.text,
-		field: base.field,
-		form: {
-			...base.card,
-			width: '100%',
-			maxWidth: 420,
-			padding: SPACING.xl,
-			gap: SPACING.md,
-		} satisfies ViewStyle,
-		input: base.input,
-		giftImage: {
-			height: '125%',
-			width: "10%",
-			resizeMode: 'contain'
-		} satisfies ImageStyle,
-		button: base.button,
-		buttonText: base.buttonText,
-		imageRow: {
-			flexDirection: 'row',
-			width: '100%',
-			justifyContent: 'center',
-			alignItems: 'center',
-			gap: 12,
-		} satisfies ViewStyle,
-	});
-};
-
-const useThemedStyles = <T extends StyleSheet.NamedStyles<T>>( createStyles: (colorScheme: ColorSchemeName, insets: EdgeInsets) => T ) => {
-	const colorScheme = useColorScheme();
+const useThemedStyles = <T,>( createStyles: (colorScheme: ColorSchemeName, insets: EdgeInsets) => T ) => {
+	const colorScheme = useColorScheme() ?? 'dark';
 	const insets = useSafeAreaInsets();
 
 	return useMemo(
@@ -720,6 +687,7 @@ export const useLoginStyles = () => useThemedStyles(createLoginStyles);
 export const useProfileStyles = () => useThemedStyles(createProfileStyles);
 export const useListStyles = () => useThemedStyles(createListStyles);
 export const useCreateListStyles = () => useThemedStyles(createCreateListStyles);
+export const useListModalStyles = () => useThemedStyles(createListModalStyles);
 export const useListDetailStyles = () => useThemedStyles(createListDetailStyles);
 export const useModalStyles = () => useThemedStyles(createModalStyles);
 export const useUSIStyles = () => useThemedStyles(createUSIStyles);

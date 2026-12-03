@@ -1,5 +1,5 @@
 import bcrypt from "bcrypt";
-import { User, List, Gift, UserList } from "../models.js";
+import { sequelize, User, List, Gift, UserList } from "../models.js";
 import { ApiError } from "../functions.js";
 import sharp from "sharp";
 import { join } from "path";
@@ -68,11 +68,17 @@ export const updateList = async (req) => {
 		if (!membership) throw new ApiError(404, "List not found or you do not have permission to edit this list");
 
 		const list = membership.list;
-		const trimmed = name?.trim();
-		if (name && !trimmed) throw new ApiError(400, "Name cannot be empty");
-		else if (name) list.name = trimmed;
+		if (name !== undefined) {
+			if (typeof name !== "string" || !name.trim()) throw new ApiError(400, "Name cannot be empty");
+			const trimmed = name.trim();
+			if (trimmed.length > 255) throw new ApiError(400, "Name cannot exceed 255 characters");
+			list.name = trimmed;
+		}
 
-		if (description) list.description = description.trim();
+		if (description !== undefined) {
+			if (typeof description !== "string") throw new ApiError(400, "Description must be text");
+			list.description = description.trim();
+		}
 
 		if (![null, undefined].includes(isShareable)) list.is_shareable = parseBoolean(isShareable);
 
@@ -84,8 +90,21 @@ export const updateList = async (req) => {
 	}
 };
 
+export const setListPin = async (req) => {
+	const { listId } = req.params;
+	const { pinned } = req.body;
+	if (!/^\d+$/.test(listId) || typeof pinned !== "boolean") throw new ApiError(400, "Invalid pin request");
+
+	const pinnedAt = pinned ? new Date() : null;
+	const [updated] = await UserList.update({ pinned_at: pinnedAt }, {
+		where: { list_id: listId, user_id: req.user.id, archived_at: null },
+	});
+	if (!updated) throw new ApiError(404, "List not found or access denied");
+	return { status: 200, content: { pinned_at: pinnedAt } };
+};
+
 export const updateGift = async (req) => {
-	const { name, description, url, price } = req.body;
+	const { name, description, url, price, quantity, priority } = req.body;
 	const { giftId } = req.params;
 	const id = req.user.id;
 
@@ -97,17 +116,38 @@ export const updateGift = async (req) => {
         if (!access) throw new ApiError(403, "Not permitted to update gift");
 
 		if (name !== undefined) {
-            const trimmed = name.trim();
-            if (!trimmed) throw new ApiError(400, "Name cannot be empty");
-            gift.name = trimmed;
-        }
-
-		if (description !== undefined) gift.description = description.trim();
-		if (url !== undefined) gift.url = url.trim();
+			if (typeof name !== "string" || !name.trim() || name.trim().length > 255) throw new ApiError(400, "Enter a gift name up to 255 characters");
+			gift.name = name.trim();
+		}
+		if (description !== undefined) {
+			if (description !== null && typeof description !== "string") throw new ApiError(400, "Invalid notes");
+			gift.description = description?.trim() || null;
+		}
+		if (url !== undefined) {
+			if (url !== null && typeof url !== "string") throw new ApiError(400, "Invalid product link");
+			const link = url?.trim();
+			if (link) {
+				const parsed = URL.parse(link);
+				if (!parsed || !["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || link.length > 2048) {
+					throw new ApiError(400, "Invalid product link");
+				}
+			}
+			gift.url = link || null;
+		}
 		if (price !== undefined) {
-			const parsedPrice = parseFloat(price);
-			if (isNaN(parsedPrice) || parsedPrice < 0) throw new ApiError(400, "Invalid price");
-			gift.price = parsedPrice;
+			const amount = price === null ? null : Number(price);
+			if (price !== null && (typeof price !== "number" && typeof price !== "string" || !String(price).trim() || !Number.isFinite(amount) || amount < 0 || amount > 99999999.99)) {
+				throw new ApiError(400, "Invalid price");
+			}
+			gift.price = amount;
+		}
+		if (quantity !== undefined) {
+			if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647) throw new ApiError(400, "Invalid quantity");
+			gift.quantity = quantity;
+		}
+		if (priority !== undefined) {
+			if (priority !== null && !["low", "medium", "high"].includes(priority)) throw new ApiError(400, "Invalid priority");
+			gift.priority = priority;
 		}
 
 		await gift.save();
@@ -161,42 +201,26 @@ export const updateUserPassword = async (req) => {
 	}
 };
 
-export const reserveGift = async (req) => {
+const setReservation = async (req, reserve) => {
 	const { giftId } = req.params;
 	const { id } = req.user;
-
-	try {
-		const gift = await Gift.findByPk(giftId, { attributes: ["id", "list_id"] });
+	return sequelize.transaction(async transaction => {
+		const gift = await Gift.findByPk(giftId, { attributes: ["id", "list_id"], transaction });
 		if (!gift) throw new ApiError(404, "Gift not found");
-		
-		const access = await UserList.count({ where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null } });
-		if (!access) throw new ApiError(403, "Not permitted to access gift");
+		const access = await UserList.findOne({
+			where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null },
+			attributes: ["id"], transaction, lock: true,
+		});
+		if (!access) throw new ApiError(403, "Not permitted to reserve gifts on this list");
 
-		const [updated] = await Gift.update({ reserved_by_user_id: id }, { where: { id: giftId, [Op.or]: [{ reserved_by_user_id: null }, { reserved_by_user_id: id }] } });
-        if (!updated) throw new ApiError(409, "Gift is already reserved");
-		
-		return { status: 200 }
-	} catch (error) {
-		throw error instanceof ApiError ? error : new ApiError(500, error.message);
-	}
+		const where = reserve
+			? { id: giftId, [Op.or]: [{ reserved_by_user_id: null }, { reserved_by_user_id: id }] }
+			: { id: giftId, reserved_by_user_id: id };
+		const [updated] = await Gift.update({ reserved_by_user_id: reserve ? id : null }, { where, transaction, silent: true });
+		if (!updated) throw new ApiError(409, reserve ? "Someone else already reserved this gift." : "This gift is no longer reserved by you.");
+		return { status: 200, content: { reservation: reserve ? "mine" : "available" } };
+	});
 };
 
-export const unreserveGift = async (req) => {
-	const { giftId } = req.params;
-	const { id } = req.user;
-	
-	try {
-		const gift = await Gift.findByPk(giftId, { attributes: ["id", "list_id"] });
-		if (!gift) throw new ApiError(404, "Gift not found");
-
-		const access = await UserList.count({ where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null, } });
-        if (!access) throw new ApiError(403, "Not permitted to access gift");
-
-        const [updated] = await Gift.update({ reserved_by_user_id: null }, { where: { id: giftId, reserved_by_user_id: id } });
-        if (!updated) throw new ApiError(409, "Gift is not reserved by you");
-
-		return { status: 200 };
-	} catch (error) {
-		throw error instanceof ApiError ? error : new ApiError(500, error.message);
-	}
-};
+export const reserveGift = req => setReservation(req, true);
+export const unreserveGift = req => setReservation(req, false);
