@@ -12,6 +12,7 @@ import { createList, addToList, shareList } from './api/create.js';
 import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers } from './api/read.js';
 import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
 import { deleteList, deleteGift, deleteUser, revokeListAccess } from './api/delete.js';
+import { previewProductLink } from './api/productPreview.js';
 
 
 const app = express();
@@ -75,6 +76,7 @@ app.get('/lists/:listId/members', requireAuth, asyncHandler(getListMembers));
 app.delete('/lists/:listId/members/:membershipId', requireAuth, asyncHandler(revokeListAccess));
 
 // Gift routes
+app.post('/gifts/preview', requireAuth, asyncHandler(previewProductLink));
 app.get('/gifts/:giftId', requireAuth, asyncHandler(getGift));
 app.get('/gifts/:giftId/photo', requireAuth, asyncHandler(getGiftPhoto));
 

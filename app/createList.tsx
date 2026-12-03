@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCreateListStyles } from '@/styles';
 import apiCall from '@/services/apiCall';
 import { useAppNavigation } from '@/hooks/appNav';
+import { useRoute, type RouteProp } from '@react-navigation/native';
+import type { RootStackParamList } from '@/types';
 
 type NewListResponse = {
     success: boolean;
@@ -14,6 +16,7 @@ type NewListResponse = {
 const CreateList = () => {
     const styles = useCreateListStyles();
     const navigation = useAppNavigation();
+    const productUrl = useRoute<RouteProp<RootStackParamList, 'CreateList'>>().params?.productUrl;
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [shareable, setShareable] = useState(false);
@@ -32,7 +35,8 @@ const CreateList = () => {
                 body: { name: name.trim(), description: description.trim(), is_shareable: shareable },
                 method: 'POST',
             });
-            navigation.replace('ListDetail', { id: listId });
+            if (productUrl) navigation.replace('AddGift', { listId, productUrl, returnToList: true });
+            else navigation.replace('ListDetail', { id: listId });
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Could not create the list. Try again.');
         } finally {
@@ -46,7 +50,7 @@ const CreateList = () => {
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.intro}>
-                        <ScreenHeading title="Create a list" glyph="list" subtitle="Start with a name. You can add gifts right after." />
+                        <ScreenHeading title="Create a list" glyph="list" subtitle={productUrl ? "Your link will be ready to add after you create this list." : "Start with a name. You can add gifts right after."} />
                     </View>
                     <View style={styles.form}>
                         <View style={styles.field}>

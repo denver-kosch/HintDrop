@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddGiftStyles } from '@/styles';
 import type { GiftPriority, RootStackParamList } from '@/types';
 import apiCall from '@/services/apiCall';
+import { MAX_PRODUCT_LINK_LENGTH, normalizeProductLink } from '@/services/productLink';
 import { useAppNavigation } from '@/hooks/appNav';
 import { HintGlyph } from '@/hooks/icons';
 
@@ -24,21 +25,25 @@ const AddGiftPage = () => {
     const editing = params?.editGift;
     const navigation = useAppNavigation();
     const styles = useAddGiftStyles();
-    const [name, setName] = useState(editing?.name ?? '');
+    const [giftName, setGiftName] = useState(editing?.name ?? '');
     const [description, setDescription] = useState(editing?.description ?? '');
     const [quantity, setQuantity] = useState(String(editing?.quantity ?? 1));
     const [price, setPrice] = useState(editing?.price == null ? '' : String(editing.price));
-    const [url, setUrl] = useState(editing?.url ?? '');
+    const [url, setUrl] = useState(editing?.url ?? params?.productUrl ?? '');
     const [priority, setPriority] = useState<GiftPriority | null>(editing?.priority ?? null);
     const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
     const [saving, setSaving] = useState(false);
+    const [lookingUp, setLookingUp] = useState(false);
+    const [lookupNote, setLookupNote] = useState('');
+    const lookupRequest = useRef<AbortController | null>(null);
+    useEffect(() => () => lookupRequest.current?.abort(), []);
     const [error, setError] = useState('');
     const submitting = useRef(false);
     const [trackWidth, setTrackWidth] = useState(0);
     const segmentWidth = trackWidth / PRIORITIES.length;
     const selectedIndex = PRIORITIES.findIndex(option => option.value === priority);
     const pillX = useRef(new Animated.Value(0)).current;
-    const canSubmit = Boolean((listId || editing) && name.trim()) && !saving;
+    const canSubmit = Boolean((listId || editing) && giftName.trim()) && !saving && !lookingUp;
 
     useEffect(() => {
         if (selectedIndex === -1 || segmentWidth === 0) return;
@@ -64,6 +69,60 @@ const AddGiftPage = () => {
         setQuantity(String(Math.min(MAX_QUANTITY, Math.max(1, value + amount))));
     };
 
+    const lookupDetails = async () => {
+        if (lookupRequest.current || saving) return;
+        const link = normalizeProductLink(url);
+        if (!link || !link.startsWith('https://')) {
+            setLookupNote('Lookups need a public HTTPS link. You can still enter gift details by hand.');
+            return;
+        }
+        const controller = new AbortController();
+        lookupRequest.current = controller;
+        setLookingUp(true);
+        setLookupNote('');
+        try {
+            const { details } = await apiCall<{ details: { title?: string; price?: string; amazonBlocked?: boolean } }>('gifts/preview', {
+                method: 'POST', body: { url: link }, signal: controller.signal,
+            });
+            if (controller.signal.aborted) return;
+            if (details.amazonBlocked) {
+                setLookupNote('Amazon didn’t share the product details. Open the link in Amazon to check the name and price, then enter them here.');
+                return;
+            }
+            if (!details.title && !details.price) {
+                setLookupNote('This store didn’t provide details HintDrop could read. You can still enter them by hand.');
+                return;
+            }
+            const { title, price: foundPrice } = details;
+            if (title) setGiftName(current => current.trim() ? current : title);
+            if (foundPrice) setPrice(current => current.trim() ? current : foundPrice);
+            setLookupNote(details.price
+                ? 'Review the store’s price and details before saving. Existing entries were kept.'
+                : 'Found a product name, but no clear USD price. You can enter the price yourself.');
+        } catch (err) {
+            if (!controller.signal.aborted) setLookupNote(err instanceof Error && err.message.startsWith('Too many lookups')
+                ? err.message : 'Couldn’t look up this link. You can still enter the details by hand.');
+        } finally {
+            if (lookupRequest.current === controller) {
+                lookupRequest.current = null;
+                if (!controller.signal.aborted) setLookingUp(false);
+            }
+        }
+    };
+
+    const changeLink = (value: string) => {
+        lookupRequest.current?.abort();
+        lookupRequest.current = null;
+        setLookingUp(false);
+        setLookupNote('');
+        setUrl(value);
+    };
+
+    const finish = () => {
+        if (params?.returnToList && listId) navigation.replace('ListDetail', { id: listId });
+        else navigation.goBack();
+    };
+
     const submitGift = async () => {
         if (!canSubmit || submitting.current) return;
         setError('');
@@ -77,36 +136,33 @@ const AddGiftPage = () => {
             setError('Enter a valid price with up to two decimal places.');
             return;
         }
-        let link = url.trim();
-        if (link) {
-            try {
-                const parsed = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(link) ? link : `https://${link}`);
-                if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.href.length > 2048) throw new Error();
-                link = parsed.href;
-            } catch {
-                setError('Enter a valid product link or leave it blank.');
-                return;
-            }
+        const link = normalizeProductLink(url);
+        if (url.trim() && !link) {
+            setError('Enter a valid product link or leave it blank.');
+            return;
         }
 
+        const giftDetails = {
+            name: giftName.trim(),
+            quantity: count,
+            description: description.trim() || null,
+            price: amount,
+            url: link || null,
+            priority,
+        };
         submitting.current = true;
         setSaving(true);
         try {
             if (editing) {
-                await apiCall(`gifts/${editing.id}`, {
-                    method: 'PATCH',
-                    body: { name: name.trim(), quantity: count, description: description.trim() || null, price: amount, url: link || null, priority },
-                });
+                await apiCall(`gifts/${editing.id}`, { method: 'PATCH', body: giftDetails });
                 navigation.goBack();
                 return;
             }
+
             const body = new FormData();
-            body.append('name', name.trim());
-            body.append('quantity', String(count));
-            if (description.trim()) body.append('description', description.trim());
-            if (amount !== null) body.append('price', String(amount));
-            if (link) body.append('url', link);
-            if (priority) body.append('priority', priority);
+            for (const [field, fieldValue] of Object.entries(giftDetails)) {
+                if (fieldValue !== null) body.append(field, String(fieldValue));
+            }
             if (image) {
                 if (Platform.OS === 'web' && image.file) {
                     body.append('image', image.file);
@@ -119,7 +175,7 @@ const AddGiftPage = () => {
                 }
             }
             await apiCall(`lists/${listId}/gifts`, { body, method: 'POST' });
-            navigation.goBack();
+            finish();
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Could not save the gift. Try again.');
         } finally {
@@ -127,6 +183,24 @@ const AddGiftPage = () => {
             setSaving(false);
         }
     };
+
+    const renderPriority = () => (
+        <View style={styles.field}>
+            <Text style={styles.label}>Priority (optional)</Text>
+            <View style={styles.segmentTrack} onLayout={({ nativeEvent }) => setTrackWidth(nativeEvent.layout.width)}>
+                {selectedIndex >= 0 && segmentWidth > 0 ? (
+                    <Animated.View pointerEvents="none" style={[styles.segmentPill, { width: segmentWidth, transform: [{ translateX: pillX }] }]} />
+                ) : null}
+                {PRIORITIES.map(({ value, label }) => (
+                    <Pressable key={value} style={styles.segment} accessibilityRole="button" accessibilityState={{ selected: value === priority }}
+                        accessibilityHint={value === priority ? 'Tap again to clear priority' : undefined}
+                        disabled={saving} onPress={() => setPriority(current => current === value ? null : value)}>
+                        <Text style={value === priority ? styles.selectedPriority : styles.secondaryButtonText}>{label}</Text>
+                    </Pressable>
+                ))}
+            </View>
+        </View>
+    );
 
     const placeholderColor = styles.placeholder.color;
     return (
@@ -144,7 +218,18 @@ const AddGiftPage = () => {
                         <View style={styles.field}>
                             <Text style={styles.label}>Gift name</Text>
                             <TextInput style={styles.input} accessibilityLabel="Gift name" placeholder="e.g., Noise-cancelling headphones"
-                                placeholderTextColor={placeholderColor} maxLength={255} value={name} onChangeText={setName} editable={!saving} />
+                                placeholderTextColor={placeholderColor} maxLength={255} value={giftName} onChangeText={setGiftName} editable={!saving} />
+                        </View>
+                        <View style={styles.field}>
+                            <Text style={styles.label}>Product link (optional)</Text>
+                            <TextInput style={styles.input} accessibilityLabel="Product link (optional)" keyboardType="url"
+                                autoCapitalize="none" autoCorrect={false} placeholder="https://…" placeholderTextColor={placeholderColor}
+                                maxLength={MAX_PRODUCT_LINK_LENGTH} value={url} onChangeText={changeLink} editable={!saving} />
+                            {url.trim() ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: lookingUp || saving, busy: lookingUp }}
+                                disabled={lookingUp || saving} style={[styles.secondaryButton, (lookingUp || saving) && styles.disabled]} onPress={lookupDetails}>
+                                <Text style={styles.secondaryButtonText}>{lookingUp ? 'Looking up details…' : 'Look up details'}</Text>
+                            </TouchableOpacity> : null}
+                            {lookupNote ? <Text style={styles.hint} accessibilityLiveRegion="polite">{lookupNote}</Text> : null}
                         </View>
                         <View style={styles.row}>
                             <View style={[styles.field, styles.quantityField]}>
@@ -169,27 +254,7 @@ const AddGiftPage = () => {
                                     placeholder="$0.00" placeholderTextColor={placeholderColor} maxLength={11} value={price} onChangeText={setPrice} editable={!saving} />
                             </View>
                         </View>
-                        <View style={styles.field}>
-                            <Text style={styles.label}>Priority (optional)</Text>
-                            <View style={styles.segmentTrack} onLayout={({ nativeEvent }) => setTrackWidth(nativeEvent.layout.width)}>
-                                {selectedIndex >= 0 && segmentWidth > 0 ? (
-                                    <Animated.View pointerEvents="none" style={[styles.segmentPill, { width: segmentWidth, transform: [{ translateX: pillX }] }]} />
-                                ) : null}
-                                {PRIORITIES.map(({ value, label }) => (
-                                    <Pressable key={value} style={styles.segment} accessibilityRole="button" accessibilityState={{ selected: value === priority }}
-                                        accessibilityHint={value === priority ? 'Tap again to clear priority' : undefined}
-                                        disabled={saving} onPress={() => setPriority(current => current === value ? null : value)}>
-                                        <Text style={value === priority ? styles.selectedPriority : styles.secondaryButtonText}>{label}</Text>
-                                    </Pressable>
-                                ))}
-                            </View>
-                        </View>
-                        <View style={styles.field}>
-                            <Text style={styles.label}>Product link (optional)</Text>
-                            <TextInput style={styles.input} accessibilityLabel="Product link (optional)" keyboardType="url"
-                                autoCapitalize="none" autoCorrect={false} placeholder="https://…" placeholderTextColor={placeholderColor}
-                                maxLength={2048} value={url} onChangeText={setUrl} editable={!saving} />
-                        </View>
+                        {renderPriority()}
                         <View style={styles.field}>
                             <Text style={styles.label}>Notes (optional)</Text>
                             <TextInput style={[styles.input, styles.multiline]} accessibilityLabel="Notes (optional)" placeholder="Size, color, or anything else"
@@ -211,7 +276,7 @@ const AddGiftPage = () => {
                                 accessibilityState={{ disabled: !canSubmit, busy: saving }} disabled={!canSubmit} onPress={submitGift}>
                                 <Text style={styles.buttonText}>{saving ? (editing ? 'Saving…' : 'Adding…') : (editing ? 'Save changes' : 'Add gift')}</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={() => navigation.goBack()}>
+                            <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={finish}>
                                 <Text style={styles.secondaryButtonText}>Cancel</Text>
                             </TouchableOpacity>
                         </View>

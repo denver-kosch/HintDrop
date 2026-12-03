@@ -1,50 +1,17 @@
-# Welcome to your Expo app 👋
+# HintDrop
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+HintDrop is a mobile wishlist app for iOS and Android. Create a list, save gift ideas, and share the list so recipients can reserve gifts without spoiling the surprise.
 
-## Get started
+## Run locally
 
-1. Install dependencies
+Install dependencies with `pnpm install`. Use `.env.example` for the Expo API settings. In your local `.env`, also set `SERVER_PORT`, the PostgreSQL `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASS`, and an app `SECRET`. Then run `pnpm all` from the project root. Scan the Expo QR code to open the app on your phone. To run the two parts separately, use `pnpm front` and `pnpm back`.
 
-   ```bash
-   npm install
-   ```
+## Where things live
 
-2. Start the app
+- `app/`: Screens. `app/_layout.tsx` defines the navigators and routes.
+- `components/`: Reusable controls and dialogs. Screen-specific pieces can stay in the screen.
+- `styles.tsx`: Theme, colors, and styles. Screens call the matching `use…Styles` hook.
+- `services/apiCall.ts`: The app’s backend requests. `types.tsx` holds shared types.
+- `backend/api/`: Express handlers. `backend/models.js` defines the Sequelize models, and `backend/migrations/` contains database repairs.
 
-   ```bash
-    npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+For a quick type check, run `pnpm exec tsc --noEmit`.

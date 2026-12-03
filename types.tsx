@@ -6,11 +6,12 @@ export type RootStackParamList = {
     Main: { screen: "Home" | "List" | "Profile" | "Login" };
     Login: undefined;
     ListDetail: { id: number };
-    CreateList: undefined;
+    CreateList: { productUrl: string } | undefined;
     EditProfile: undefined;
     Register: undefined;
     GiftDetail: { id: number };
-    AddGift: { listId: number; editGift?: never } | { editGift: Gift; listId?: never };
+    AddGift: { listId: number; productUrl?: string; returnToList?: boolean; editGift?: never }
+        | { editGift: Gift; listId?: never; productUrl?: never; returnToList?: never };
 };
 
 export type LoginPageProps = {
