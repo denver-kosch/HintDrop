@@ -1,3 +1,4 @@
+import ScreenHeading from '@/components/screenHeading';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -45,8 +46,7 @@ const CreateList = () => {
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.intro}>
-                        <Text style={styles.header} accessibilityRole="header">Create a list</Text>
-                        <Text style={styles.hint}>Start with a name. You can add gifts right after.</Text>
+                        <ScreenHeading title="Create a list" glyph="list" subtitle="Start with a name. You can add gifts right after." />
                     </View>
                     <View style={styles.form}>
                         <View style={styles.field}>

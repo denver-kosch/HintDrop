@@ -1,32 +1,18 @@
-import { Text, View, Image, TouchableOpacity, Animated, Easing, ScrollView, Settings } from 'react-native';
+import { Text, View, Image, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import ScreenHeading from '@/components/screenHeading';
+import { ForwardIcon, HintGlyph, type HintGlyphName } from '@/hooks/icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { useProfileStyles } from '@/styles';
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState } from 'react';
 import apiCall from '@/services/apiCall';
 import PFPModal from '../components/modals/editPfpModal';
 import EditProfileModal from '../components/modals/editProfileModal';
-import LoadingIcon from '../assets/images/loadingIcon.png';
-import PageBreak from '@/components/pagebreak';
 import NotificationsModal from '@/components/modals/notificationsModal';
 import PasswordModal from '@/components/modals/editPasswordModal';
 import { applyProfile, logout as lo } from '@/services/storeFuncs';
 import { useProfile, useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
-import { ProfileSettingsRowProps } from '@/types';
-
-const SettingsRow = ({styles, settings}: ProfileSettingsRowProps) => (
-	<View style={styles.settingsContainer}>
-		{settings.map(({label, onPress} : ({label: string, onPress: () => void}), index: number) => (
-			<View key={index}>
-				<TouchableOpacity style={styles.settingsRow} onPress={onPress}>
-					<Text style={styles.settingsText}>{label}</Text>
-				</TouchableOpacity>
-			</View>
-		))}
-	</View>
-);
-
 
 const ProfilePage = () => {
 	const navigation = useAppNavigation();
@@ -41,24 +27,6 @@ const ProfilePage = () => {
 	const [notificationsModalVisible, setNotificationsModalVisible] = useState(false);
 	const [passwordModalVisible, setPasswordModalVisible] = useState(false);
 	
-
-	const spinValue = useState(new Animated.Value(0))[0];
-
-	useEffect(() => {
-	  Animated.loop(
-		Animated.timing(spinValue, {
-		  toValue: 2,
-		  duration: 1500,
-		  easing: Easing.linear,
-		  useNativeDriver: true,
-		})
-	  ).start();
-	}, [spinValue]);
-
-	const spin = spinValue.interpolate({
-	  inputRange: [0, 2],
-	  outputRange: ['0deg','360deg']
-	});
 
 	const logout = () => {
 		lo();
@@ -92,64 +60,66 @@ const ProfilePage = () => {
 	if (loading) return (
 		<SafeAreaView style={styles.safeArea} edges={['top']}>
 			<View style={styles.loadingContainer}>
-			<Animated.View style={{ transform: [{ rotate: spin }], marginBottom: 20 }}>
-				<Image source={LoadingIcon} style={{ width: 60, height: 60 }} />
-			</Animated.View>
-			<Text style={styles.text}>Loading profile...</Text>
+				<ActivityIndicator color={styles.profileAccent.color} accessibilityLabel="Loading profile" />
 			</View>
 		</SafeAreaView>
 	);
 
-	const settings = [
-		{ label: 'Edit Profile', onPress: () => setEditModalVisible(true) },
-		{ label: 'Notification Settings', onPress: () => setNotificationsModalVisible(true) },
-		{ label: 'Change Password', onPress: () => setPasswordModalVisible(true) },
-		{ label: 'Logout', onPress: logout },
+	const settings: { label: string; glyph: HintGlyphName; onPress: () => void }[] = [
+		{ label: 'Edit profile', glyph: 'pencil', onPress: () => setEditModalVisible(true) },
+		{ label: 'Notification settings', glyph: 'bell', onPress: () => setNotificationsModalVisible(true) },
+		{ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) },
 	];
+	const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ');
+	const initials = ([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || profile.username?.slice(0, 2) || '?').toUpperCase();
 	
 
 	return (
 		<SafeAreaView style={styles.safeArea} edges={['top']}>
 			<ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-				<Text style={styles.header}>Profile</Text>
-
-				<Image
-				source={profile.profilePic ? { uri: profile.profilePic } : undefined}
-				style={styles.profilePic}
-				resizeMode="cover"
-				/>
-
-				<TouchableOpacity style={styles.button} onPress={() => setPfpModalVisible(true)}>
-					<Text style={styles.buttonText}>Change Photo</Text>
-				</TouchableOpacity>
-
-				<PFPModal visible={pfpMdalVisible} onClose={() => setPfpModalVisible(false)} fetchProfile={fetchProfile} />
-
-				<Text style={styles.profileName}>
-					{profile?.first_name} {profile?.last_name} (<Text style={{ fontStyle: 'italic' }}>@{profile?.username}</Text>)
-				</Text>
-
-				<View style={styles.statsRow}>
-					<TouchableOpacity onPress={() => navigation.navigate("Main", { screen: "List" })} style={styles.statItem}>
-						<Text style={styles.statNumber}>{ownedListsCount}</Text>
-						<Text style={styles.text}>Owned Lists</Text>
-					</TouchableOpacity>
-					
-					<TouchableOpacity onPress={() => navigation.navigate("Main", { screen: "List" })} style={styles.statItem}>
-						<Text style={styles.statNumber}>{sharedListsCount}</Text>
-						<Text style={styles.text}>Shared Lists</Text>
+				<View style={styles.profileStack}>
+					<ScreenHeading title="Profile" glyph="user" />
+					<View style={styles.profileHero}>
+						<View style={styles.profileIdentity}>
+							<View style={styles.avatarShell}>
+								<Text style={styles.avatarInitials} accessible={false}>{initials}</Text>
+								{profile.profilePic ? <Image source={{ uri: profile.profilePic }} style={styles.profilePic} resizeMode="cover" accessibilityLabel="Profile photo" /> : null}
+							</View>
+							<View style={styles.profileIdentityCopy}>
+								<Text style={styles.profileName}>{displayName || (profile.username ? `@${profile.username}` : 'Your profile')}</Text>
+								{displayName && profile.username ? <Text style={styles.profileHandle}>@{profile.username}</Text> : null}
+							</View>
+						</View>
+						<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setPfpModalVisible(true)}>
+							<Text style={styles.secondaryButtonText}>Change photo</Text>
+						</TouchableOpacity>
+						<View style={styles.statsRow}>
+							<TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate("Main", { screen: "List" })} style={styles.statItem}>
+								<Text style={styles.statNumber}>{ownedListsCount}</Text><Text style={styles.profileHandle}>Your lists</Text>
+							</TouchableOpacity>
+							<TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate("Main", { screen: "List" })} style={[styles.statItem, styles.sharedStat]}>
+								<Text style={styles.statNumber}>{sharedListsCount}</Text><Text style={styles.profileHandle}>Shared with you</Text>
+							</TouchableOpacity>
+						</View>
+					</View>
+					<View style={styles.settingsContainer}>
+						<Text style={styles.settingsHeading} accessibilityRole="header">Account settings</Text>
+						{settings.map(({label, glyph, onPress}) => (
+							<TouchableOpacity key={label} accessibilityRole="button" style={styles.settingsRow} onPress={onPress}>
+								<View style={styles.settingsIcon}><HintGlyph name={glyph} color={styles.profileAccent.color} size={17} /></View>
+								<Text style={styles.settingsText}>{label}</Text>
+								<ForwardIcon color={styles.profileHandle.color} size={17} />
+							</TouchableOpacity>
+						))}
+					</View>
+					<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={logout}>
+						<Text style={styles.signOutText}>Log out</Text>
 					</TouchableOpacity>
 				</View>
-
-				<PageBreak />
-
+				<PFPModal visible={pfpMdalVisible} onClose={() => setPfpModalVisible(false)} fetchProfile={fetchProfile} />
 				<EditProfileModal visible={editModalVisible} onClose={() => setEditModalVisible(false)} profile={profile} fetchProfile={fetchProfile} />
-
 				<NotificationsModal visible={notificationsModalVisible} onClose={() => setNotificationsModalVisible(false)} />
-				
 				<PasswordModal visible={passwordModalVisible} onClose={() => setPasswordModalVisible(false)} />
-				
-				<SettingsRow styles={styles} settings={settings} />
 			</ScrollView>
 		</SafeAreaView>
 	);

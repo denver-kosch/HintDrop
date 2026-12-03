@@ -235,6 +235,23 @@ const createBaseStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	});
 };
 
+const createScreenHeadingStyles = (colorScheme: ColorSchemeName) => {
+	const theme = getTheme(colorScheme);
+	return StyleSheet.create({
+		heading: { flexDirection: 'row', alignItems: 'center', width: '100%', gap: SPACING.md },
+		mark: { width: 46, height: 46, borderRadius: RADIUS.md, justifyContent: 'center', alignItems: 'center',
+			backgroundColor: theme.isDark ? '#24496D' : '#D7ECFF' } satisfies ViewStyle,
+		compactMark: { width: 38, height: 38 },
+		violetMark: { backgroundColor: theme.isDark ? '#352C52' : '#F0EAFF' },
+		blueInk: { color: theme.isDark ? COLORS.aqua : COLORS.accentInk },
+		violetInk: { color: theme.isDark ? '#D7C9FF' : '#513B87' },
+		copy: { flex: 1, minWidth: 0, gap: SPACING.xs },
+		title: { color: theme.text, fontSize: 32, fontWeight: '700' },
+		compactTitle: { fontSize: 24 },
+		subtitle: { color: theme.mutedText, fontSize: 14, lineHeight: 20 },
+	});
+};
+
 const createNotFoundStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
 	
@@ -246,14 +263,15 @@ const createNotFoundStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) 
 			flex: 1,
 			alignItems: 'center',
 			justifyContent: 'center',
-			padding: 20,
+			padding: SPACING.xl,
 		},
+		recoveryCard: { ...base.card, width: '100%', maxWidth: 420, padding: SPACING.xl, gap: SPACING.lg },
 		title: {
 			...base.text,
 			fontSize: 20,
 			fontWeight: 'bold',
 		},
-		button: base.button,
+		button: { ...base.button, backgroundColor: COLORS.actionBlue },
 		buttonText: base.buttonText
 	})
 };
@@ -263,7 +281,9 @@ const createLoginStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => 
 
 	return StyleSheet.create({
 		safeArea: base.safeArea,
-		container: base.container,
+		container: base.screen,
+		scrollContent: { ...base.scrollContent, flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
+		authStack: { width: '100%', maxWidth: 420, gap: SPACING.lg },
 		form: {
 			...base.card,
 			width: '100%',
@@ -271,11 +291,11 @@ const createLoginStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => 
 			padding: SPACING.xl,
 			gap: SPACING.md,
 		} satisfies ViewStyle,
-		field: base.field,
+		field: { gap: SPACING.sm },
 		header: base.centeredHeader,
-		text: base.text,
+		text: { ...base.text, fontWeight: '600' },
 		input: base.input,
-		button: base.button,
+		button: { ...base.button, backgroundColor: COLORS.actionBlue },
 		buttonText: base.buttonText,
 		secondaryButton: base.secondaryButton,
 		secondaryButtonText: base.secondaryButtonText,
@@ -286,70 +306,40 @@ const createLoginStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => 
 const createProfileStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
 	const theme = getTheme(colorScheme);
+	const tint = theme.isDark ? '#202C3C' : '#EAF4FF';
+	const accent = theme.isDark ? COLORS.aqua : COLORS.accentInk;
 
 	return StyleSheet.create({
 		safeArea: base.safeArea,
 		scrollView: base.scrollView,
-		scrollContent: {
-			...base.centeredScrollContent,
-			gap: SPACING.lg,
-		} satisfies ViewStyle,
+		scrollContent: { ...base.scrollContent, alignItems: 'center' },
+		profileStack: { width: '100%', maxWidth: 520, gap: SPACING.lg },
 		loadingContainer: base.container,
-		header: base.centeredHeader,
-		text: base.text,
-		input: base.input,
-		profilePic: {
-			height: 125,
-			width: 125,
-			borderRadius: 62.5,
-			borderColor: theme.border,
-			borderWidth: 2,
-			backgroundColor: theme.elevatedSurface,
-		} satisfies ImageStyle,
-		statsRow: {
-			flexDirection: 'row',
-			justifyContent: 'space-around',
-			width: '100%',
-			paddingVertical: SPACING.md,
-		} satisfies ViewStyle,
-		statItem: {
-			alignItems: 'center',
-			gap: SPACING.xs,
-		} satisfies ViewStyle,
-		statNumber: {
-			...base.text,
-			fontWeight: 'bold',
-			fontSize: 18,
-		} satisfies TextStyle,
-		profileName: {
-			...base.text,
-			fontWeight: 'bold',
-			fontSize: 20,
-			textAlign: 'center',
-		} satisfies TextStyle,
-		button: base.button,
-		buttonText: base.buttonText,
+		profileAccent: { color: accent },
+		profileHero: { ...base.card, gap: SPACING.md, borderRadius: RADIUS.xl, padding: SPACING.lg,
+			backgroundColor: theme.isDark ? '#172D44' : '#E5F3FF', borderColor: theme.isDark ? '#355B80' : '#ADCFEF' } satisfies ViewStyle,
+		profileIdentity: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+		profileIdentityCopy: { flex: 1, minWidth: 0, gap: SPACING.xs },
+		avatarShell: { width: 72, height: 72, borderRadius: RADIUS.round, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
+			backgroundColor: theme.isDark ? '#24496D' : '#CDE8FF' } satisfies ViewStyle,
+		avatarInitials: { color: accent, fontSize: 22, fontWeight: '700' },
+		profilePic: { position: 'absolute', width: '100%', height: '100%' } satisfies ImageStyle,
+		profileName: { ...base.text, fontSize: 21, fontWeight: '700' },
+		profileHandle: { ...base.mutedText, fontSize: 14 },
+		statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+		statItem: { flexGrow: 1, flexBasis: 104, minHeight: 68, borderRadius: RADIUS.md, padding: SPACING.md,
+			backgroundColor: theme.isDark ? '#24405B' : '#F5FAFF', gap: SPACING.xs } satisfies ViewStyle,
+		sharedStat: { backgroundColor: theme.isDark ? '#352C52' : '#F0EAFF' },
+		statNumber: { ...base.text, fontWeight: '700', fontSize: 22 },
 		secondaryButton: base.secondaryButton,
 		secondaryButtonText: base.secondaryButtonText,
-		settingsContainer: {
-			...base.card,
-			width: '100%',
-			padding: SPACING.lg,
-			gap: SPACING.md,
-		} satisfies ViewStyle,
-		settingsRow: {
-			width: '100%',
-			paddingVertical: SPACING.md,
-			paddingHorizontal: SPACING.lg,
-			borderColor: theme.border,
-			borderWidth: 1,
-			borderRadius: RADIUS.md,
-		} satisfies ViewStyle,
-		settingsText: {
-			color: theme.text,
-			fontSize: 16,
-		} satisfies TextStyle,
-		divider: base.divider,
+		settingsContainer: { ...base.card, padding: SPACING.lg, gap: SPACING.sm } satisfies ViewStyle,
+		settingsHeading: { ...base.text, fontWeight: '700', fontSize: 19, marginBottom: SPACING.xs },
+		settingsRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', borderRadius: RADIUS.md, padding: SPACING.sm,
+			gap: SPACING.md, borderColor: theme.border, borderWidth: 1 } satisfies ViewStyle,
+		settingsIcon: { width: 32, height: 32, borderRadius: RADIUS.sm, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' } satisfies ViewStyle,
+		settingsText: { ...base.text, flex: 1, fontWeight: '600' },
+		signOutText: { ...base.secondaryButtonText, color: theme.isDark ? COLORS.danger : '#9E2144' },
 	});
 };
 
@@ -374,7 +364,8 @@ const createCollectionStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets
 		cardTitle: { ...base.text, fontWeight: '700', fontSize: 17 },
 		pressed: { opacity: 0.75 },
 		caption: { ...base.mutedText, fontSize: 13 },
-		count: { ...base.mutedText, fontSize: 13, textAlign: 'center', borderRadius: RADIUS.round, paddingVertical: SPACING.xs, paddingHorizontal: SPACING.sm, backgroundColor: theme.inputBackground },
+		count: { ...base.mutedText, color: theme.isDark ? '#D7C9FF' : '#513B87', fontSize: 13, fontWeight: '600', textAlign: 'center',
+			borderRadius: RADIUS.round, paddingVertical: SPACING.xs, paddingHorizontal: SPACING.sm, backgroundColor: theme.isDark ? '#352C52' : '#F0EAFF' },
 		chevron: { color: theme.mutedText },
 		accent: { color: theme.isDark ? COLORS.glowBlue : COLORS.accentInk },
 		actions: { gap: SPACING.sm },
@@ -407,10 +398,29 @@ const createHomeStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
         homeContent: { ...collection.content, gap: SPACING.xl },
         homeIntro: { gap: SPACING.xs },
         homeBrand: { ...collection.caption, color: collection.accent.color, fontWeight: '700' },
-        homeHero: { ...collection.card, padding: SPACING.xl, gap: SPACING.md, borderColor: theme.isDark ? '#33506A' : '#B7D6F5' },
-        homeHeroTitle: { ...collection.cardTitle, fontSize: 25 },
+        homeHero: {
+            ...collection.card, padding: SPACING.xl, gap: SPACING.lg, borderRadius: RADIUS.xl,
+            backgroundColor: theme.isDark ? '#102B46' : '#E5F3FF',
+            borderColor: theme.isDark ? '#355B80' : '#ADCFEF',
+        },
+        homeHeroHeading: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+        homeHeroTitle: { ...collection.cardTitle, fontSize: 26 },
+        homeHeroCopy: { ...collection.muted, color: theme.isDark ? '#BFD9F0' : '#3A5269' },
+        homeDropMark: {
+            width: 52, height: 52, alignItems: 'center', justifyContent: 'center',
+            borderRadius: RADIUS.lg, backgroundColor: theme.isDark ? '#24496D' : '#CDE8FF',
+            borderTopRightRadius: SPACING.xs,
+        } satisfies ViewStyle,
+        homeDropColor: { color: theme.isDark ? COLORS.aqua : COLORS.accentInk },
         homeSection: { gap: SPACING.sm },
-        homeDestination: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+        homeSectionHeading: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+        homeCount: { ...collection.caption, alignSelf: 'flex-start', color: theme.isDark ? '#D7C9FF' : '#513B87',
+            backgroundColor: theme.isDark ? '#352C52' : '#F0EAFF', paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs,
+            borderRadius: RADIUS.round, fontWeight: '600' },
+        homeDestination: {
+            flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, borderRadius: RADIUS.md,
+            paddingVertical: SPACING.xs, paddingHorizontal: SPACING.md, backgroundColor: theme.isDark ? '#183957' : '#F5FAFF',
+        } satisfies ViewStyle,
         homeChange: { minHeight: 44, minWidth: 48, justifyContent: 'center' },
         homeRecent: { ...collection.tappableCard, minHeight: 100, padding: SPACING.xl, marginBottom: 0 },
         homeRecentTitle: { ...collection.cardTitle, fontSize: 22 },
@@ -461,7 +471,16 @@ const createEntryFormStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets)
 	});
 };
 
-const createCreateListStyles = createEntryFormStyles;
+const createCreateListStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+	const form = createEntryFormStyles(colorScheme, insets);
+	const theme = getTheme(colorScheme);
+	return StyleSheet.create({
+		...form,
+		button: { ...form.button, backgroundColor: COLORS.actionBlue },
+		privacy: { ...form.privacy, padding: SPACING.md, borderRadius: RADIUS.md,
+			backgroundColor: theme.isDark ? '#202C3C' : '#EAF4FF' } satisfies ViewStyle,
+	});
+};
 
 const createListModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
     const form = createEntryFormStyles(colorScheme, insets);
@@ -482,8 +501,6 @@ const createListModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets)
         dialogCard: { ...form.form, maxHeight: '100%', flexShrink: 1, padding: 0, gap: 0, borderRadius: RADIUS.xl } satisfies ViewStyle,
         dialogScroll: { flexGrow: 0, flexShrink: 1 } satisfies ViewStyle,
         dialogContent: { padding: SPACING.lg, gap: SPACING.lg },
-        dialogIntro: { gap: SPACING.xs },
-        dialogTitle: { ...form.header, fontSize: 26 },
         dialogField: { gap: SPACING.sm },
         dialogPrivacy: {
             ...form.privacy,
@@ -529,118 +546,21 @@ const createListDetailStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets
 });
 
 const createModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
-	const base = createBaseStyles(colorScheme, insets);
+	const form = createEntryFormStyles(colorScheme, insets);
 	const theme = getTheme(colorScheme);
-
 	return StyleSheet.create({
-		modalBackdrop: {
-			flex: 1,
-			justifyContent: 'center',
-			alignItems: 'center',
-			backgroundColor: 'rgba(0, 0, 0, 0.72)',
-			paddingHorizontal: SPACING.xl,
-			paddingTop: Math.max(insets.top, SPACING.xl),
-			paddingBottom: withSafeBottom(insets),
-		} satisfies ViewStyle,
-		modalContent: {
-			...base.card,
-			width: '100%',
-			maxWidth: 420,
-			padding: SPACING.xl,
-			alignItems: 'center',
-			gap: SPACING.lg,
-		} satisfies ViewStyle,
-		modalTitle: {
-			color: theme.text,
-			fontSize: 24,
-			fontWeight: 'bold',
-			textAlign: 'center',
-		} satisfies TextStyle,
-		previewImage: {
-			width: 100,
-			height: 100,
-			borderRadius: RADIUS.md,
-		} satisfies ImageStyle,
-		placeholderShape: {
-			width: 100,
-			height: 100,
-			backgroundColor: theme.elevatedSurface,
-			borderColor: theme.border,
-			borderWidth: 1,
-			borderRadius: RADIUS.md,
-			justifyContent: 'center',
-			alignItems: 'center',
-		} satisfies ViewStyle,
-		placeholderText: {
-			color: theme.mutedText,
-			fontSize: 16,
-		} satisfies TextStyle,
-		cancelText: {
-			color: theme.mutedText,
-			fontSize: 16,
-			textAlign: 'center',
-		} satisfies TextStyle,
-		button: base.button,
-		buttonText: base.buttonText,
-		secondaryButton: base.secondaryButton,
-		secondaryButtonText: base.secondaryButtonText,
-		text: base.text,
-		input: base.input,
-		field: base.field,
-		container: base.container,
-		title: {
-			color: theme.text,
-			fontSize: 24,
-			fontWeight: 'bold',
-			marginBottom: SPACING.xl,
-			textAlign: 'center',
-		} satisfies TextStyle,
-		label: {
-			color: theme.text,
-			fontSize: 16,
-			alignSelf: 'flex-start',
-		} satisfies TextStyle,
-		status: {
-			color: theme.mutedText,
-			fontSize: 14,
-			marginTop: SPACING.xs,
-			alignSelf: 'flex-start',
-		} satisfies TextStyle,
-		invalid: {
-			color: theme.danger,
-		} satisfies TextStyle,
-		searchResults: {
-			width: '100%',
-			maxHeight: 220,
-			backgroundColor: theme.inputBackground,
-			borderColor: theme.border,
-			borderWidth: 1,
-			borderRadius: RADIUS.md,
-			paddingVertical: SPACING.sm,
-			overflow: 'hidden',
-		} satisfies ViewStyle,
-		resultsRow: {
-			flexDirection: 'row',
-			alignItems: 'center',
-			gap: SPACING.md,
-			paddingHorizontal: SPACING.md,
-			paddingVertical: SPACING.sm,
-			borderBottomColor: theme.border,
-			borderBottomWidth: 1,
-		} satisfies ViewStyle,
-		resultUserPic: {
-			width: 40,
-			height: 40,
-			borderRadius: 20,
-			backgroundColor: theme.elevatedSurface,
-			borderColor: theme.border,
-			borderWidth: 1,
-		} satisfies ImageStyle,
-		resultUsername: {
-			color: theme.text,
-			fontSize: 16,
-			fontWeight: '600',
-		} satisfies TextStyle,
+		...form,
+		button: { ...form.button, backgroundColor: COLORS.actionBlue },
+		disabledButton: { opacity: 0.55 },
+		dialogLabeledField: { gap: SPACING.sm },
+		status: { color: theme.mutedText, fontSize: 14 },
+		invalid: { ...form.errorText },
+		previewImage: { width: 104, height: 104, borderRadius: RADIUS.round, alignSelf: 'center' } satisfies ImageStyle,
+		photoPicker: { padding: SPACING.md, gap: SPACING.md, borderRadius: RADIUS.md,
+			backgroundColor: theme.isDark ? '#202C3C' : '#EAF4FF' } satisfies ViewStyle,
+		toggleCard: { ...form.privacy, borderRadius: RADIUS.md, padding: SPACING.md,
+			backgroundColor: theme.isDark ? '#202C3C' : '#EAF4FF' } satisfies ViewStyle,
+		toggleCopy: form.privacyText,
 	});
 };
 
@@ -667,9 +587,52 @@ const createUSIStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	});
 };
 
-const createGiftDetailStyles = createCollectionStyles;
+const createGiftDetailStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+    const collection = createCollectionStyles(colorScheme, insets);
+    const theme = getTheme(colorScheme);
+    return StyleSheet.create({
+        ...collection,
+        giftTitleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+        giftTitle: { ...collection.header, flex: 1, minWidth: 0, width: 'auto', fontSize: 34 },
+        giftMark: {
+            width: 44, height: 44, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: theme.isDark ? '#352C52' : '#F0EAFF',
+        } satisfies ViewStyle,
+        giftMarkColor: { color: theme.isDark ? '#D7C9FF' : '#513B87' },
+        giftMetaTile: { ...collection.metaChip, backgroundColor: theme.isDark ? '#202C3C' : '#EAF4FF' },
+        giftPriorityTile: { backgroundColor: theme.isDark ? '#352C52' : '#F0EAFF' },
+        reservationCard: {
+            ...collection.card, gap: SPACING.md,
+            backgroundColor: theme.isDark ? '#172D44' : '#EAF4FF', borderColor: theme.isDark ? '#355B80' : '#ADCFEF',
+        },
+        reservationMine: { backgroundColor: theme.isDark ? '#1B3834' : '#E4F6ED', borderColor: theme.isDark ? '#3C665C' : '#97C7B4' },
+        reservationTaken: { backgroundColor: theme.isDark ? '#322B46' : '#F0EAFF', borderColor: theme.isDark ? '#5F527A' : '#C6B9E4' },
+        reservationHeading: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+        reservationTitle: { ...collection.cardTitle, flex: 1 },
+        reservationAvailableIcon: { color: theme.isDark ? COLORS.aqua : COLORS.accentInk },
+        reservationMineIcon: { color: theme.isDark ? '#80E2B6' : '#176450' },
+        reservationTakenIcon: { color: theme.isDark ? '#D7C9FF' : '#513B87' },
+    });
+};
 
-const createAddGiftStyles = createEntryFormStyles;
+const createAddGiftStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+    const form = createEntryFormStyles(colorScheme, insets);
+    const theme = getTheme(colorScheme);
+    return StyleSheet.create({
+        ...form,
+        formHeading: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+        giftFormTitle: { ...form.header, flex: 1, width: 'auto', fontSize: 34 },
+        formMark: { width: 46, height: 46, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: theme.isDark ? '#24496D' : '#D7ECFF' } satisfies ViewStyle,
+        formMarkColor: { color: theme.isDark ? COLORS.aqua : COLORS.accentInk },
+        button: { ...form.button, backgroundColor: COLORS.actionBlue },
+        segmentPill: {
+            ...form.segmentPill, backgroundColor: theme.isDark ? '#233D5A' : '#D7ECFF',
+            borderColor: theme.isDark ? '#579FDD' : '#78ACDC',
+        },
+        selectedPriority: { ...form.secondaryButtonText, color: theme.isDark ? '#BEE4FF' : '#064A92', fontWeight: '700' },
+    });
+};
 
 const useThemedStyles = <T,>( createStyles: (colorScheme: ColorSchemeName, insets: EdgeInsets) => T ) => {
 	const colorScheme = useColorScheme() ?? 'dark';
@@ -681,6 +644,7 @@ const useThemedStyles = <T,>( createStyles: (colorScheme: ColorSchemeName, inset
 	);
 };
 
+export const useScreenHeadingStyles = () => useThemedStyles(createScreenHeadingStyles);
 export const useNotFoundStyles = () => useThemedStyles(createNotFoundStyles);
 export const useHomeStyles = () => useThemedStyles(createHomeStyles);
 export const useLoginStyles = () => useThemedStyles(createLoginStyles);

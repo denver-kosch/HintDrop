@@ -1,10 +1,11 @@
-import { Modal, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from "react-native";
+import ListModalFrame from '@/components/modals/listModalFrame';
+import { View, Text, TextInput, TouchableOpacity, Alert } from "react-native";
 import { useState } from "react";
 import apiCall from "@/services/apiCall";
 import { useModalStyles } from "@/styles";
 import { EditProfileModalProps } from "@/types";
 import UsernameStatusIndicator from "@/components/UsernameStatusIndicator";
-import useAvailabilityCheck from "@/hooks/useAvailablityCheck";
+import useAvailabilityCheck, { getUsernameIssue, getUsernameMessage } from "@/hooks/useAvailablityCheck";
 
 
 
@@ -19,10 +20,15 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ visible, onClose, p
 
     const handleSave = async () => {
         if (!isUsernameValid) {
-            Alert.alert("Invalid Username", "Please choose an available username.");
+            Alert.alert("Check username", getUsernameMessage(getUsernameIssue(username) ?? usernameStatus) ?? "Please wait for the availability check.");
             return;
         }
-        await apiCall('users/me', { body: { first_name, last_name, phone_num, username }, method: 'PATCH' })
+        const cleanUsername = username.trim().toLowerCase();
+        const changedUsername = cleanUsername !== profile.username?.trim().toLowerCase();
+        await apiCall('users/me', {
+            body: { first_name, last_name, phone_num, ...(changedUsername ? { username: cleanUsername } : {}) },
+            method: 'PATCH',
+        })
             .then(() => {
                 fetchProfile();
                 onClose();
@@ -44,34 +50,33 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ visible, onClose, p
     }
 
     return (
-        <Modal visible={visible} transparent={true} animationType="slide" onRequestClose={onClose} >
-            <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : "height"} >
-                <View style={styles.modalContent}>
-                    <Text style={styles.modalTitle}>Edit Profile</Text>
-                    
-                    <Text style={styles.label}>First Name:</Text>
-                    <TextInput placeholder="First Name" value={first_name} onChangeText={setFirst_name} style={styles.input} />
-                    
-                    <Text style={styles.label}>Last Name:</Text>
-                    <TextInput placeholder="Last Name" value={last_name} onChangeText={setLast_name} style={styles.input} />
-                    
-                    <Text style={styles.label}>Phone Number:</Text>
-                    <TextInput placeholder="Phone Number" value={phone_num} onChangeText={setPhone_num} style={styles.input} />
-                    
-                    <Text style={styles.label}>Username:</Text>
-                    <TextInput placeholder="Username" value={username} onChangeText={trimAndSet} style={styles.input} />
-                    <UsernameStatusIndicator status={usernameStatus} />
-                    
-                    <TouchableOpacity onPress={handleSave} style={styles.button}>
-                        <Text style={styles.buttonText}>Save</Text>
-                    </TouchableOpacity>
+        <ListModalFrame visible={visible} title="Edit profile" glyph="pencil" onClose={wipeModal}>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>First name</Text>
+                <TextInput accessibilityLabel="First name" value={first_name} onChangeText={setFirst_name} style={styles.input} />
+            </View>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>Last name</Text>
+                <TextInput accessibilityLabel="Last name" value={last_name} onChangeText={setLast_name} style={styles.input} />
+            </View>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>Phone number</Text>
+                <TextInput accessibilityLabel="Phone number" value={phone_num} onChangeText={setPhone_num} style={styles.input} />
+            </View>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>Username</Text>
+                <TextInput accessibilityLabel="Username" value={username} onChangeText={trimAndSet} style={styles.input}
+                    autoCapitalize="none" autoCorrect={false} />
+                <UsernameStatusIndicator status={usernameStatus} />
+            </View>
+            <TouchableOpacity accessibilityRole="button" onPress={handleSave} style={styles.button}>
+                <Text style={styles.buttonText}>Save</Text>
+            </TouchableOpacity>
 
-                    <TouchableOpacity onPress={wipeModal} style={styles.secondaryButton}>
-                        <Text style={styles.secondaryButtonText}>Cancel</Text>
-                    </TouchableOpacity>
-                </View>
-            </KeyboardAvoidingView>
-        </Modal>
+            <TouchableOpacity accessibilityRole="button" onPress={wipeModal} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>Cancel</Text>
+            </TouchableOpacity>
+        </ListModalFrame>
     );
 }
 

@@ -1,11 +1,12 @@
+import ScreenHeading from '@/components/screenHeading';
 import { useState, useCallback } from 'react';
 import apiCall from '@/services/apiCall';
-import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { AuthResponse, LoginPageProps, RegisterPageProps } from '@/types';
 import { useLoginStyles } from '@/styles';
-import useAvailabilityCheck from '@/hooks/useAvailablityCheck';
+import useAvailabilityCheck, { getUsernameIssue, getUsernameMessage } from '@/hooks/useAvailablityCheck';
 import UsernameStatusIndicator from '@/components/UsernameStatusIndicator';
 import { login } from '@/services/storeFuncs';
 import { useToken } from '@/hooks/storeHooks';
@@ -36,6 +37,7 @@ const LoginContents = ({ styles, navigation }: LoginPageProps) => {
                 <TextInput
                     style={styles.input}
                     keyboardType="email-address"
+                    accessibilityLabel="Email"
                     value={email}
                     onChangeText={setEmail}
                     autoCapitalize="none"
@@ -46,11 +48,12 @@ const LoginContents = ({ styles, navigation }: LoginPageProps) => {
                 <TextInput
                     style={styles.input}
                     secureTextEntry
+                    accessibilityLabel="Password"
                     value={password}
                     onChangeText={setPassword}
                 />
             </View>
-            <TouchableOpacity style={styles.button} onPress={handleSubmit}>
+            <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={handleSubmit}>
                 <Text style={styles.buttonText}>Login</Text>
             </TouchableOpacity>
         </View>
@@ -68,7 +71,7 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
 
     const handleSubmit = async () => {
         if (!isUsernameValid) {
-            Alert.alert('Username must be at least 5 characters and available');
+            Alert.alert('Check username', getUsernameMessage(getUsernameIssue(username) ?? usernameStatus) ?? 'Please wait for the availability check.');
             return;
         }
         
@@ -98,6 +101,7 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
                 <TextInput
                     style={styles.input}
                     keyboardType="email-address"
+                    accessibilityLabel="Email"
                     value={email}
                     onChangeText={setEmail}
                     autoCapitalize="none"
@@ -108,9 +112,11 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
                 <Text style={styles.text}>Username:</Text>
                 <TextInput
                     style={styles.input}
+                    accessibilityLabel="Username"
                     value={username}
                     onChangeText={trimAndSet}
                     autoCapitalize="none"
+                    autoCorrect={false}
                 />
                 <UsernameStatusIndicator status={usernameStatus} />
             </View>
@@ -119,11 +125,12 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
                 <TextInput
                     style={styles.input}
                     secureTextEntry
+                    accessibilityLabel="Password"
                     value={password}
                     onChangeText={setPassword}
                 />
             </View>
-            <TouchableOpacity style={styles.button} onPress={handleSubmit}>
+            <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={handleSubmit}>
                 <Text style={styles.buttonText}>Register</Text>
             </TouchableOpacity>
         </View>
@@ -147,13 +154,16 @@ const LoginPage = () => {
                 style={styles.container}
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
             >
-                <View style={styles.container}>
-                    <Text style={styles.header}>{isLogin ? 'Login' : 'Register'}</Text>
-                    {isLogin ? <LoginContents styles={styles} navigation={navigation}/> : <RegisterContents styles={styles} navigation={navigation} setIsLogin={setIsLogin} />}
-                    <TouchableOpacity style={styles.secondaryButton} onPress={switchPage}>
-                        <Text style={styles.secondaryButtonText}>Switch to {isLogin ? 'Register' : 'Login'}</Text>
-                    </TouchableOpacity>
-                </View>
+                <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+                    <View style={styles.authStack}>
+                        <ScreenHeading title={isLogin ? 'Welcome back' : 'Create an account'} glyph="drop"
+                            subtitle={isLogin ? 'Log in to pick up where you left off.' : 'Save gift ideas and share them when you’re ready.'} />
+                        {isLogin ? <LoginContents styles={styles} navigation={navigation}/> : <RegisterContents styles={styles} navigation={navigation} setIsLogin={setIsLogin} />}
+                        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={switchPage}>
+                            <Text style={styles.secondaryButtonText}>{isLogin ? 'Create an account' : 'Back to log in'}</Text>
+                        </TouchableOpacity>
+                    </View>
+                </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>
     );

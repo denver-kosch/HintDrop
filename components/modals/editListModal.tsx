@@ -46,7 +46,7 @@ const EditListModal = ({ list, onClose, onSaved }: EditListModalProps) => {
     };
 
     return (
-        <ListModalFrame title="Edit list" subtitle="Update the list name, description, or sharing setting." onClose={cancel}>
+        <ListModalFrame title="Edit list" glyph="pencil" subtitle="Update the list name, description, or sharing setting." onClose={cancel}>
             <View style={styles.dialogField}>
                 <Text style={styles.label}>List name</Text>
                 <TextInput

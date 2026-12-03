@@ -1,0 +1,25 @@
+import { Text, View } from 'react-native';
+import { HintGlyph, type HintGlyphName } from '@/hooks/icons';
+import { useScreenHeadingStyles } from '@/styles';
+
+export default function ScreenHeading({ title, subtitle, glyph, tone = 'blue', compact = false }: {
+    title: string;
+    subtitle?: string;
+    glyph: HintGlyphName;
+    tone?: 'blue' | 'violet';
+    compact?: boolean;
+}) {
+    const styles = useScreenHeadingStyles();
+    const violet = tone === 'violet';
+    return (
+        <View style={styles.heading}>
+            <View style={[styles.mark, compact && styles.compactMark, violet && styles.violetMark]}>
+                <HintGlyph name={glyph} color={(violet ? styles.violetInk : styles.blueInk).color} size={compact ? 19 : 23} />
+            </View>
+            <View style={styles.copy}>
+                <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle]}>{title}</Text>
+                {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            </View>
+        </View>
+    );
+}

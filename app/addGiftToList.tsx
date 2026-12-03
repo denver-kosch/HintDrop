@@ -7,6 +7,7 @@ import { useAddGiftStyles } from '@/styles';
 import type { GiftPriority, RootStackParamList } from '@/types';
 import apiCall from '@/services/apiCall';
 import { useAppNavigation } from '@/hooks/appNav';
+import { HintGlyph } from '@/hooks/icons';
 
 const PRIORITIES = [
     { value: 'low', label: 'Like' },
@@ -133,7 +134,10 @@ const AddGiftPage = () => {
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.intro}>
-                        <Text style={styles.header} accessibilityRole="header">{editing ? 'Edit gift' : 'Add a gift'}</Text>
+                        <View style={styles.formHeading}>
+                            <View style={styles.formMark}><HintGlyph name="box" color={styles.formMarkColor.color} size={22} /></View>
+                            <Text style={styles.giftFormTitle} accessibilityRole="header">{editing ? 'Edit gift' : 'Add a gift'}</Text>
+                        </View>
                         <Text style={styles.hint}>{editing ? 'Update the details so people know what to look for.' : 'Only a name is required. Add details to make the gift easier to find.'}</Text>
                     </View>
                     <View style={styles.form}>
@@ -175,7 +179,7 @@ const AddGiftPage = () => {
                                     <Pressable key={value} style={styles.segment} accessibilityRole="button" accessibilityState={{ selected: value === priority }}
                                         accessibilityHint={value === priority ? 'Tap again to clear priority' : undefined}
                                         disabled={saving} onPress={() => setPriority(current => current === value ? null : value)}>
-                                        <Text style={styles.secondaryButtonText}>{label}</Text>
+                                        <Text style={value === priority ? styles.selectedPriority : styles.secondaryButtonText}>{label}</Text>
                                     </Pressable>
                                 ))}
                             </View>

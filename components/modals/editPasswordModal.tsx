@@ -1,8 +1,9 @@
+import ListModalFrame from '@/components/modals/listModalFrame';
 import apiCall from "@/services/apiCall";
 import { useModalStyles } from "@/styles";
 import { PasswordModalProps } from "@/types";
 import { useEffect, useState } from "react";
-import { Modal, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, Alert } from "react-native";
 
 
 const PasswordModal: React.FC<PasswordModalProps> = ({ visible, onClose }) => {
@@ -40,37 +41,26 @@ const PasswordModal: React.FC<PasswordModalProps> = ({ visible, onClose }) => {
     }, [newPassword, confirmPassword]);
 
     return (
-        <Modal visible={visible} transparent={true} animationType="slide" onRequestClose={wipeModal} >
-            <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-                <View style={styles.modalContent}>
-                    <Text style={styles.modalTitle}>Change Password</Text>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Current Password"
-                        secureTextEntry
-                        value={currentPassword}
-                        onChangeText={setCurrentPassword}
-                    />
-                    <TextInput
-                        style={styles.input}
-                        placeholder="New Password"
-                        secureTextEntry
-                        value={newPassword}
-                        onChangeText={setNewPassword}
-                    />
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Confirm New Password"
-                        secureTextEntry
-                        value={confirmPassword}
-                        onChangeText={setConfirmPassword}
-                    />
-                    {!passwordsMatch && <Text style={[styles.status, styles.invalid]}>Confirm Password Doesn't Match</Text>}
-                    <TouchableOpacity onPress={handleChangePassword} style={styles.button}><Text style={styles.buttonText}>Change Password</Text></TouchableOpacity>
-                    <TouchableOpacity onPress={wipeModal} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Cancel</Text></TouchableOpacity>
-                </View>
-            </KeyboardAvoidingView>
-        </Modal>
+        <ListModalFrame visible={visible} title="Change password" glyph="lock" onClose={wipeModal}>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>Current password</Text>
+                <TextInput style={styles.input} accessibilityLabel="Current password" secureTextEntry
+                    value={currentPassword} onChangeText={setCurrentPassword} />
+            </View>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>New password</Text>
+                <TextInput style={styles.input} accessibilityLabel="New password" secureTextEntry
+                    value={newPassword} onChangeText={setNewPassword} />
+            </View>
+            <View style={styles.dialogLabeledField}>
+                <Text style={styles.label}>Confirm new password</Text>
+                <TextInput style={styles.input} accessibilityLabel="Confirm new password" secureTextEntry
+                    value={confirmPassword} onChangeText={setConfirmPassword} />
+            </View>
+            {!passwordsMatch && <Text style={[styles.status, styles.invalid]}>Confirm Password Doesn't Match</Text>}
+            <TouchableOpacity accessibilityRole="button" onPress={handleChangePassword} style={styles.button}><Text style={styles.buttonText}>Change Password</Text></TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={wipeModal} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Cancel</Text></TouchableOpacity>
+        </ListModalFrame>
     )
 };
 

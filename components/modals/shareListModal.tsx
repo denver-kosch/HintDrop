@@ -108,7 +108,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     );
 
     return (
-        <ListModalFrame title="Share list" subtitle={list.name} onClose={close}>
+        <ListModalFrame title="Share list" glyph="share" subtitle={list.name} onClose={close}>
             {removeTarget ? (
                 <>
                     <View style={styles.recipientInfo}>

@@ -1,3 +1,4 @@
+import ScreenHeading from '@/components/screenHeading';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, SectionList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,7 +54,7 @@ const ListsPage = () => {
                 keyExtractor={list => String(list.id)}
                 ListHeaderComponent={
                     <View style={styles.intro}>
-                        <Text accessibilityRole="header" style={styles.header}>Lists</Text>
+                        <ScreenHeading title="Lists" glyph="list" subtitle="Your wishlists and the ones shared with you." />
                         {token ? <CollectionButton label="+ New list" styles={styles} tone="primary" onPress={() => navigation.navigate('CreateList')} /> : null}
                         {!token ? (
                             <View style={styles.card}>

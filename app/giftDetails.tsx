@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import { CollectionBack, CollectionButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
 import { useAppNavigation } from '@/hooks/appNav';
+import { HintGlyph } from '@/hooks/icons';
 import apiCall from '@/services/apiCall';
 import { useGiftDetailStyles } from '@/styles';
 import type { Gift, GiftReservation, RootStackParamList } from '@/types';
@@ -109,7 +110,10 @@ const GiftDetailsPage = () => {
             <ScrollView style={styles.container} contentContainerStyle={styles.content}>
                 <View style={styles.intro}>
                     <CollectionBack label="Back to list" styles={styles} onPress={() => navigation.goBack()} />
-                    <Text accessibilityRole="header" style={styles.header}>{gift?.name || 'Gift details'}</Text>
+                    <View style={styles.giftTitleRow}>
+                        <View style={styles.giftMark}><HintGlyph name="box" color={styles.giftMarkColor.color} size={21} /></View>
+                        <Text accessibilityRole="header" style={styles.giftTitle}>{gift?.name || 'Gift details'}</Text>
+                    </View>
                 </View>
                 {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gift" /> : loadError ? (
                     <View style={styles.card}>
@@ -124,7 +128,7 @@ const GiftDetailsPage = () => {
                         ) : null}
                         <View style={styles.card}>
                             <View style={styles.metaRow}>
-                                {metrics.map(metric => <View key={metric.label} style={styles.metaChip}>
+                                {metrics.map(metric => <View key={metric.label} style={[styles.giftMetaTile, metric.label === 'Priority' && styles.giftPriorityTile]}>
                                     <Text style={styles.caption}>{metric.label}</Text>
                                     <Text style={styles.cardTitle}>{metric.value}</Text>
                                 </View>)}
@@ -137,10 +141,16 @@ const GiftDetailsPage = () => {
                         <View style={styles.footer}>
                             {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
                             {reservation ? (
-                                <View style={styles.card} accessibilityLiveRegion="polite">
-                                    <Text style={styles.cardTitle}>
-                                        {reservation === 'mine' ? 'Reserved by you' : reservation === 'taken' ? 'Already reserved' : 'Available to reserve'}
-                                    </Text>
+                                <View style={[styles.reservationCard, reservation === 'mine' && styles.reservationMine,
+                                    reservation === 'taken' && styles.reservationTaken]} accessibilityLiveRegion="polite">
+                                    <View style={styles.reservationHeading}>
+                                        <HintGlyph name={reservation === 'mine' ? 'check' : reservation === 'taken' ? 'lock' : 'bookmark'}
+                                            color={(reservation === 'mine' ? styles.reservationMineIcon
+                                                : reservation === 'taken' ? styles.reservationTakenIcon : styles.reservationAvailableIcon).color} size={19} />
+                                        <Text style={styles.reservationTitle}>
+                                            {reservation === 'mine' ? 'Reserved by you' : reservation === 'taken' ? 'Already reserved' : 'Available to reserve'}
+                                        </Text>
+                                    </View>
                                     <Text style={styles.muted}>
                                         {reservation === 'taken' ? 'Someone else has this gift covered.' :
                                             'Reservations are hidden from the list owner.'}

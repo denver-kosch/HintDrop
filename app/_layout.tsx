@@ -25,7 +25,7 @@ const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 
 const TabNavigator = () => {
-	const colorScheme = useColorScheme();
+	const colorScheme = useColorScheme() ?? 'dark';
 	const token = useSelector((state: RootState) => state.auth.token);
 
 	return (
@@ -39,7 +39,8 @@ const TabNavigator = () => {
 						case 'Profile': return <ProfileIcon color={color} size={size} />;
 					}
 				},
-				tabBarActiveTintColor: COLORS.glowBlue,
+				tabBarActiveTintColor: colorScheme === 'dark' ? COLORS.aqua : COLORS.accentInk,
+				tabBarLabelStyle: { fontWeight: '600' },
 				tabBarInactiveTintColor: colorScheme === 'dark' ? COLORS.muted : COLORS.dimGray,
 				tabBarStyle: {
 					backgroundColor: colorScheme === 'dark' ? COLORS.void : COLORS.offWhite,
@@ -74,7 +75,7 @@ const Screens = [
 
 
 export default function RootLayout() {
-	const colorScheme = useColorScheme();
+	const colorScheme = useColorScheme() ?? 'dark';
 
 	return (
 		<Provider store={store}>

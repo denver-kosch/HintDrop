@@ -1,5 +1,6 @@
+import ListModalFrame from '@/components/modals/listModalFrame';
 import { FC, useState } from "react";
-import { View, Text, Image, TouchableOpacity, Modal, Alert, Platform } from "react-native";
+import { View, Text, Image, TouchableOpacity, Alert, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import apiCall from "@/services/apiCall";
 import { useModalStyles } from "@/styles";
@@ -49,29 +50,23 @@ const PFPModal: FC<PFPModalProps> = ({ visible, onClose, fetchProfile }) => {
         setImage(null);
     };
     
-    return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-        <View style={styles.modalBackdrop}>
-            <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Change Profile Picture</Text>
-
-                <TouchableOpacity onPress={pickImage}>
-                    {image ? <Image source={{ uri: image.uri }} style={styles.previewImage} /> :
-                    <View style={styles.placeholderShape}>
-                        <Text style={[styles.placeholderText, {textAlign: 'center'}]}>Tap here to Change Image</Text>
-                    </View>
-                    }
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.button} onPress={submitImage}>
-                <Text style={styles.buttonText}>Upload</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={onClose}>
-                <Text style={styles.cancelText}>Cancel</Text>
+    return (
+        <ListModalFrame visible={visible} title="Change profile photo" glyph="image" subtitle="Choose a photo from your library." onClose={onClose}>
+            <View style={styles.photoPicker}>
+                {image ? <Image source={{ uri: image.uri }} style={styles.previewImage} accessibilityLabel="Selected profile photo" /> : null}
+                <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={pickImage}>
+                    <Text style={styles.secondaryButtonText}>{image ? 'Choose a different photo' : 'Choose photo'}</Text>
                 </TouchableOpacity>
             </View>
-        </View>
-    </Modal>;
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !image }} disabled={!image}
+                style={[styles.button, !image && styles.disabledButton]} onPress={submitImage}>
+                <Text style={styles.buttonText}>Upload</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={onClose}>
+                <Text style={styles.secondaryButtonText}>Cancel</Text>
+            </TouchableOpacity>
+        </ListModalFrame>
+    );
 };
 
 export default PFPModal;

@@ -1,9 +1,10 @@
+import ListModalFrame from '@/components/modals/listModalFrame';
 import { useNotificationsEnabled } from "@/hooks/storeHooks";
 import apiCall from "@/services/apiCall";
 import { applyProfile } from "@/services/storeFuncs";
 import { useModalStyles } from "@/styles";
 import { NotificationsModalProps } from "@/types";
-import { Modal, View, Text, Switch, TouchableOpacity, Alert } from "react-native";
+import { View, Text, Switch, TouchableOpacity, Alert } from "react-native";
 
 
 const NotificationsModal: React.FC<NotificationsModalProps> = ({ visible, onClose }) => {
@@ -22,18 +23,19 @@ const NotificationsModal: React.FC<NotificationsModalProps> = ({ visible, onClos
 
 	
 	return (
-		<Modal visible={visible} transparent={true} animationType="slide" onRequestClose={onClose} >
-			<View style={styles.modalBackdrop}>
-				<View style={styles.modalContent}>
-					<Text style={styles.modalTitle}>Notification Settings</Text>
-					<Text style={[styles.label, {textAlign: 'center', width: "100%"}]}>Notifications are currently {notifications_enabled ? 'enabled' : 'disabled'}.</Text>
-					<View style={{width: "100%" }}><Switch value={notifications_enabled} onValueChange={changeEnabled} style={{alignSelf: "center"}}/></View>
-					<TouchableOpacity onPress={onClose} style={styles.secondaryButton}>
-						<Text style={styles.secondaryButtonText}>Cancel</Text>
-					</TouchableOpacity>
+		<ListModalFrame visible={visible} title="Notification settings" glyph="bell" onClose={onClose}>
+			<View style={styles.toggleCard}>
+				<View style={styles.toggleCopy}>
+					<Text style={styles.label}>Allow notifications</Text>
+					<Text style={styles.hint}>{notifications_enabled ? 'Notifications are on.' : 'Notifications are off.'}</Text>
 				</View>
+				<Switch accessibilityLabel="Allow notifications" value={notifications_enabled} onValueChange={changeEnabled}
+					trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }} />
 			</View>
-		</Modal>
+			<TouchableOpacity accessibilityRole="button" onPress={onClose} style={styles.secondaryButton}>
+				<Text style={styles.secondaryButtonText}>Done</Text>
+			</TouchableOpacity>
+		</ListModalFrame>
 	);
 }
 

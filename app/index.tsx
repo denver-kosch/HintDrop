@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { CollectionButton, CollectionRow } from '@/components/collectionControls';
 import ListModalFrame from '@/components/modals/listModalFrame';
 import { useAppNavigation } from '@/hooks/appNav';
-import { ForwardIcon } from '@/hooks/icons';
+import { ForwardIcon, HintGlyph } from '@/hooks/icons';
 import { useProfile, useToken } from '@/hooks/storeHooks';
 import apiCall from '@/services/apiCall';
 import { useHomeStyles } from '@/styles';
@@ -75,8 +75,11 @@ export default function HomePage() {
 
                 {!token ? (
                     <View style={styles.homeHero}>
-                        <Text style={styles.homeHeroTitle}>Good gifts start with a hint.</Text>
-                        <Text style={styles.muted}>Log in to make a list and save ideas as they come to you.</Text>
+                        <View style={styles.homeHeroHeading}>
+                            <View style={styles.homeDropMark}><HintGlyph name="drop" color={styles.homeDropColor.color} size={26} /></View>
+                            <Text style={[styles.homeHeroTitle, styles.cardContent]}>Good gifts start with a hint.</Text>
+                        </View>
+                        <Text style={styles.homeHeroCopy}>Log in to make a list and save ideas as they come to you.</Text>
                         <CollectionButton label="Log in" tone="primary" styles={styles} onPress={() => navigation.navigate('Main', { screen: 'Profile' })} />
                     </View>
                 ) : !current ? (
@@ -89,8 +92,13 @@ export default function HomePage() {
                 ) : (
                     <>
                         <View style={styles.homeHero}>
-                            <Text accessibilityRole="header" style={styles.homeHeroTitle}>Drop a hint</Text>
-                            <Text style={styles.muted}>{destination ? 'Save a gift idea before you forget it.' : 'Give your gift ideas a place to live.'}</Text>
+                            <View style={styles.homeHeroHeading}>
+                                <View style={styles.homeDropMark}><HintGlyph name="drop" color={styles.homeDropColor.color} size={26} /></View>
+                                <View style={styles.cardContent}>
+                                    <Text accessibilityRole="header" style={styles.homeHeroTitle}>Drop a hint</Text>
+                                    <Text style={styles.homeHeroCopy}>{destination ? 'Save a gift idea before you forget it.' : 'Give your gift ideas a place to live.'}</Text>
+                                </View>
+                            </View>
                             {destination ? (
                                 <>
                                     <View style={styles.homeDestination}>
@@ -119,7 +127,7 @@ export default function HomePage() {
                                     <View style={styles.cardContent}>
                                         <Text style={styles.homeRecentLabel}>{ownership(recent, ownedIds.has(recent.id))}</Text>
                                         <Text style={styles.homeRecentTitle} numberOfLines={2}>{title(recent)}</Text>
-                                        {giftCount(recent.gift_count) ? <Text style={styles.muted}>{giftCount(recent.gift_count)}</Text> : null}
+                                        {giftCount(recent.gift_count) ? <Text style={styles.homeCount}>{giftCount(recent.gift_count)}</Text> : null}
                                     </View>
                                     <ForwardIcon size={18} color={styles.chevron.color} />
                                 </Pressable>
@@ -128,7 +136,10 @@ export default function HomePage() {
 
                         {pinned.length ? (
                             <View style={styles.homeSection}>
-                                <Text accessibilityRole="header" style={styles.sectionTitle}>Pinned lists</Text>
+                                <View style={styles.homeSectionHeading}>
+                                    <HintGlyph name="bookmark" color={styles.homeDropColor.color} size={17} />
+                                    <Text accessibilityRole="header" style={styles.sectionTitle}>Pinned lists</Text>
+                                </View>
                                 {pinned.map(list => <CollectionRow key={list.id} title={title(list)} caption={ownership(list, ownedIds.has(list.id))}
                                     styles={styles} onPress={() => open(list)} />)}
                             </View>

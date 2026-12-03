@@ -1,3 +1,4 @@
+import ScreenHeading from '@/components/screenHeading';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -97,8 +98,7 @@ const ListDetailsPage = () => {
                                     styles={styles} disabled={pinBusy} onPress={togglePin} /> : null}
                             </View>
                             {pinError ? <Text accessibilityRole="alert" style={styles.errorText}>{pinError}</Text> : null}
-                            <Text accessibilityRole="header" style={styles.header}>{list?.name || 'Gift list'}</Text>
-                            {list?.description ? <Text style={styles.muted}>{list.description}</Text> : null}
+                            <ScreenHeading title={list?.name || 'Gift list'} glyph="list" subtitle={list?.description} />
                         </View>
                         {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gifts" /> : loadError ? (
                             <View style={styles.card}>

@@ -1,10 +1,19 @@
 import Entypo from '@expo/vector-icons/Entypo';
 import { FC } from 'react';
+import { View } from 'react-native';
 
 interface IconProps {
   color: string;
   size: number;
 }
+
+export type HintGlyphName = 'drop' | 'box' | 'check' | 'lock' | 'bookmark' | 'list' | 'user' | 'bell' | 'image' | 'share' | 'pencil';
+
+export const HintGlyph = ({ name, color, size }: IconProps & { name: HintGlyphName }) => (
+  <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+    <Entypo name={name} color={color} size={size} />
+  </View>
+);
 
 export const HomeIcon: FC<IconProps> = ({ color, size }) => <Entypo name="home" color={color} size={size} />;
 

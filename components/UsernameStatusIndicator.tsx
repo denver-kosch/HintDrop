@@ -1,20 +1,21 @@
 import { Text } from "react-native";
-import  { FieldStatus } from "@/hooks/useAvailablityCheck";
+import { getUsernameMessage, type FieldStatus } from "@/hooks/useAvailablityCheck";
 import { useUSIStyles } from "@/styles";
 
 const UsernameStatusIndicator = ({status}: { status: FieldStatus }) => {
 	const styles = useUSIStyles();
 	switch (status) {
-		case "checking":
-			return <Text style={styles.status}>Checking...</Text>;
 		case "available":
-			return <Text style={[styles.status, styles.available]}>Username is available</Text>;
+			return <Text accessibilityLiveRegion="polite" style={[styles.status, styles.available]}>Username is available</Text>;
+		case "tooShort":
+		case "invalidCharacters":
 		case "taken":
-			return <Text style={[styles.status, styles.taken]}>Username is taken</Text>;
-		case "invalid":
-			return <Text style={[styles.status, styles.invalid]}>Username must be at least 5 characters</Text>;
+		case "unavailable":
+			return <Text accessibilityLiveRegion="polite" style={[styles.status, styles.invalid]}>{getUsernameMessage(status)}</Text>;
+		case "checking":
+			return <Text accessibilityLiveRegion="polite" style={styles.status}>{getUsernameMessage(status)}</Text>;
 		default:
-			return <Text style={styles.status}> </Text>;;
+			return null;
 	}
 };
 
