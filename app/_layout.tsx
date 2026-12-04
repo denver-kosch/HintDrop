@@ -11,6 +11,7 @@ import NotFoundScreen from './+not-found';
 import ListsPage from './lists';
 import ProfilePage from './profile';
 import LoginPage from './login';
+import GettingStartedPage from './gettingStarted';
 import CreateList from './createList';
 import ListDetailsPage from './listDetails';
 import GiftDetailsPage from './giftDetails';
@@ -66,6 +67,8 @@ const TabNavigator = () => {
 
 const Screens = [
 	{ name: 'Main', component: TabNavigator, options: { headerShown: false } },
+	{ name: 'GettingStarted', component: GettingStartedPage, options: { headerShown: false } },
+	{ name: 'GuideLogin', component: LoginPage, options: { headerShown: false } },
 	// { name: 'List', component: ListsPage, options: { headerShown: false } },
 	{ name: 'CreateList', component: CreateList, options: { headerShown: false } },
 	{ name: 'ListDetail', component: ListDetailsPage, options: { headerShown: false } },

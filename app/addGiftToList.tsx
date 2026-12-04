@@ -234,7 +234,9 @@ const AddGiftPage = () => {
                             <View style={styles.formMark}><HintGlyph name="box" color={styles.formMarkColor.color} size={22} /></View>
                             <Text style={styles.giftFormTitle} accessibilityRole="header">{editing ? 'Edit gift' : 'Add a gift'}</Text>
                         </View>
-                        <Text style={styles.hint}>{editing ? 'Update the details so people know what to look for.' : 'Only a name is required. Add details to make the gift easier to find.'}</Text>
+                        <Text style={styles.hint}>{params?.guided
+                            ? 'Type a gift name, or paste a Product link below and tap Look up details. Then tap Add gift.'
+                            : editing ? 'Update the details so people know what to look for.' : 'Only a name is required. Add details to make the gift easier to find.'}</Text>
                     </View>
                     <View style={styles.form}>
                         <View style={styles.field}>

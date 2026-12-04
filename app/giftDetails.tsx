@@ -11,7 +11,7 @@ import { useGiftDetailStyles } from '@/styles';
 import type { Gift, GiftReservation, RootStackParamList } from '@/types';
 
 const GiftDetailsPage = () => {
-    const { id } = useRoute<RouteProp<RootStackParamList, 'GiftDetail'>>().params;
+    const { id, guided } = useRoute<RouteProp<RootStackParamList, 'GiftDetail'>>().params;
     const navigation = useAppNavigation();
     const styles = useGiftDetailStyles();
     const [gift, setGift] = useState<Gift | null>(null);
@@ -145,11 +145,17 @@ const GiftDetailsPage = () => {
                                     </View>
                                     <Text style={styles.muted}>
                                         {reservation === 'taken' ? 'Someone else has this gift covered.' :
+                                            guided && reservation === 'available' ? "Tap Reserve gift if you plan to buy it. This doesn't buy it, and the list owner won't see your reservation." :
+                                            guided && reservation === 'mine' ? 'You can find this later under Your reservations on Home.' :
                                             'Reservations are hidden from the list owner.'}
                                     </Text>
                                     {reservation !== 'taken' ? (
                                         <CollectionButton label={reserving ? 'Updating…' : reservation === 'mine' ? 'Release reservation' : 'Reserve gift'}
                                             tone={reservation === 'mine' ? 'secondary' : 'primary'} styles={styles} disabled={reserving} onPress={changeReservation} />
+                                    ) : null}
+                                    {guided && reservation === 'mine' ? (
+                                        <CollectionButton label="View your reservations" tone="primary" styles={styles}
+                                            onPress={() => navigation.navigate('Reservations')} />
                                     ) : null}
                                 </View>
                             ) : null}

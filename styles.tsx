@@ -433,6 +433,7 @@ const createHomeStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 			paddingVertical: SPACING.xs, paddingHorizontal: SPACING.md, backgroundColor: theme.isDark ? '#183957' : '#F5FAFF',
 		} satisfies ViewStyle,
 		homeChange: { minHeight: 44, minWidth: 48, justifyContent: 'center' },
+		homeHelpRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
 		homeRecent: { ...collection.tappableCard, minHeight: 100, padding: SPACING.xl, marginBottom: 0 },
 		homeRecentTitle: { ...collection.cardTitle, fontSize: 22 },
 		homeRecentLabel: { ...collection.caption, color: collection.accent.color, fontWeight: '600' },
@@ -552,6 +553,7 @@ const createListModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets)
 const createListDetailStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => ({
 	...createCollectionStyles(colorScheme, insets),
 	...StyleSheet.create({
+		guideCard: { marginBottom: SPACING.md },
 		listHeaderActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
 	}),
 });

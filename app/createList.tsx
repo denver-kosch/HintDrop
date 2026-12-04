@@ -16,7 +16,7 @@ type NewListResponse = {
 const CreateList = () => {
     const styles = useCreateListStyles();
     const navigation = useAppNavigation();
-    const productUrl = useRoute<RouteProp<RootStackParamList, 'CreateList'>>().params?.productUrl;
+    const { productUrl, guided } = useRoute<RouteProp<RootStackParamList, 'CreateList'>>().params ?? {};
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [shareable, setShareable] = useState(false);
@@ -36,7 +36,7 @@ const CreateList = () => {
                 method: 'POST',
             });
             if (productUrl) navigation.replace('AddGift', { listId, productUrl, returnToList: true });
-            else navigation.replace('ListDetail', { id: listId });
+            else navigation.replace('ListDetail', { id: listId, guide: guided ? 'make' : undefined });
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Could not create the list. Try again.');
         } finally {
@@ -50,7 +50,9 @@ const CreateList = () => {
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.intro}>
-                        <ScreenHeading title="Create a list" glyph="list" subtitle={productUrl ? "Your link will be ready to add after you create this list." : "Start with a name. You can add gifts right after."} />
+                        <ScreenHeading title="Create a list" glyph="list" subtitle={guided
+                            ? 'Give your list a name, like Birthday wishes. Then tap Create list.'
+                            : productUrl ? 'Your link will be ready to add after you create this list.' : 'Start with a name. You can add gifts right after.'} />
                     </View>
                     <View style={styles.form}>
                         <View style={styles.field}>
@@ -70,7 +72,9 @@ const CreateList = () => {
                         <View style={styles.privacy}>
                             <View style={styles.privacyText}>
                                 <Text style={styles.label}>Allow sharing later</Text>
-                                <Text style={styles.hint}>{shareable ? 'No one gets access until you share it.' : 'Only you can see this list.'}</Text>
+                                <Text style={styles.hint}>{guided
+                                    ? 'Turn this on if you plan to share the list. No one gets access until you choose who to share it with.'
+                                    : shareable ? 'No one gets access until you share it.' : 'Only you can see this list.'}</Text>
                             </View>
                             <Switch
                                 accessibilityLabel="Allow sharing later" value={shareable} onValueChange={setShareable} disabled={saving}

@@ -112,6 +112,15 @@ const ProfilePage = () => {
 							</TouchableOpacity>
 						))}
 					</View>
+					<View style={styles.settingsContainer}>
+						<Text style={styles.settingsHeading} accessibilityRole="header">Help</Text>
+						<TouchableOpacity accessibilityRole="button" style={styles.settingsRow}
+							onPress={() => navigation.navigate('GettingStarted')}>
+							<View style={styles.settingsIcon}><HintGlyph name="list" color={styles.profileAccent.color} size={17} /></View>
+							<Text style={styles.settingsText}>Help me get started</Text>
+							<ForwardIcon color={styles.profileHandle.color} size={17} />
+						</TouchableOpacity>
+					</View>
 					<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={logout}>
 						<Text style={styles.signOutText}>Log out</Text>
 					</TouchableOpacity>

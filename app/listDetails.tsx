@@ -12,7 +12,7 @@ import { useListDetailStyles } from '@/styles';
 import type { Gift, List, RootStackParamList } from '@/types';
 
 const ListDetailsPage = () => {
-    const { id } = useRoute<RouteProp<RootStackParamList, 'ListDetail'>>().params;
+    const { id, guide } = useRoute<RouteProp<RootStackParamList, 'ListDetail'>>().params;
     const navigation = useAppNavigation();
     const styles = useListDetailStyles();
     const [list, setList] = useState<List | null>(null);
@@ -82,6 +82,31 @@ const ListDetailsPage = () => {
         }
     };
     const isOwner = list?.role === 'owner';
+
+    const renderGuide = () => {
+        if (guide === 'shop' && !isOwner && gifts.length) return (
+            <View style={[styles.card, styles.guideCard]}>
+                <Text style={styles.cardTitle}>Choose a gift</Text>
+                <Text style={styles.muted}>Tap a gift below to see its details and whether you can reserve it.</Text>
+            </View>
+        );
+        if (guide !== 'make' || !isOwner) return null;
+        if (!gifts.length) return (
+            <View style={[styles.card, styles.guideCard]}>
+                <Text style={styles.cardTitle}>Add your first gift</Text>
+                <Text style={styles.muted}>Tap Add gift. You can type a gift name or paste a link from a store.</Text>
+            </View>
+        );
+        return (
+            <View style={[styles.card, styles.guideCard]}>
+                <Text style={styles.cardTitle}>Ready to share?</Text>
+                <Text style={styles.muted}>{list?.is_shareable
+                    ? 'Tap Share, then search for the person by their HintDrop username. You can also keep the list to yourself.'
+                    : 'To share, tap Edit list and turn on Allow new shares. Then tap Share and search by username.'}</Text>
+            </View>
+        );
+    };
+
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
             <FlatList
@@ -107,9 +132,11 @@ const ListDetailsPage = () => {
                             </View>
                         ) : (
                             <>
+                                {renderGuide()}
                                 {isOwner ? (
                                     <View style={styles.actions}>
-                                        <CollectionButton label="+ Add gift" tone="primary" styles={styles} onPress={() => navigation.navigate('AddGift', { listId: id })} />
+                                        <CollectionButton label="+ Add gift" tone="primary" styles={styles}
+                                            onPress={() => navigation.navigate('AddGift', { listId: id, guided: guide === 'make' })} />
                                         <View style={styles.secondaryRow}>
                                             <CollectionButton label="Edit list" styles={styles} style={styles.rowAction} onPress={() => setEditVisible(true)} />
                                             <CollectionButton label="Share" styles={styles} style={styles.rowAction} onPress={() => setShareVisible(true)} />
@@ -135,7 +162,7 @@ const ListDetailsPage = () => {
                         item.priority ? PRIORITY_LABELS[item.priority] : undefined,
                         item.reservation === 'mine' ? 'Reserved by you' : item.reservation === 'taken' ? 'Reserved' : undefined].filter(Boolean).join(' · ');
                     return <CollectionRow title={item.name || 'Untitled gift'} subtitle={details || undefined} styles={styles}
-                        onPress={() => navigation.navigate('GiftDetail', { id: item.id })} />;
+                        onPress={() => navigation.navigate('GiftDetail', { id: item.id, guided: guide === 'shop' })} />;
                 }}
                 ListFooterComponent={!loading && !loadError && isOwner ? (
                     <View style={styles.footer}>

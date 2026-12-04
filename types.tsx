@@ -5,19 +5,21 @@ import { ListDetailStylesProps, ListStylesProps, LoginStylesProps, ProfileStyles
 export type RootStackParamList = {
     Main: { screen: "Home" | "List" | "Profile" | "Login" };
     Login: undefined;
-    ListDetail: { id: number };
-    CreateList: { productUrl: string } | undefined;
+    ListDetail: { id: number; guide?: 'make' | 'shop' };
+    CreateList: { productUrl?: string; guided?: boolean } | undefined;
+    GettingStarted: { task?: 'make' | 'shop' } | undefined;
+    GuideLogin: undefined;
     EditProfile: undefined;
     Register: undefined;
-    GiftDetail: { id: number };
+    GiftDetail: { id: number; guided?: boolean };
     Reservations: undefined;
-    AddGift: { listId: number; productUrl?: string; returnToList?: boolean; editGift?: never }
-        | { editGift: Gift; listId?: never; productUrl?: never; returnToList?: never };
+    AddGift: { listId: number; productUrl?: string; returnToList?: boolean; guided?: boolean; editGift?: never }
+        | { editGift: Gift; listId?: never; productUrl?: never; returnToList?: never; guided?: never };
 };
 
 export type LoginPageProps = {
     styles: LoginStylesProps;
-    navigation: NativeStackNavigationProp<RootStackParamList>
+    onSignedIn: () => void;
 };
 
 export type RegisterPageProps = LoginPageProps & {

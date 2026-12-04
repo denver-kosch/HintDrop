@@ -59,7 +59,7 @@ const ReservationsPage = () => {
                 keyExtractor={gift => String(gift.id)}
                 ListHeaderComponent={
                     <View style={styles.intro}>
-                        <CollectionBack label="Home" styles={styles} onPress={() => navigation.goBack()} />
+                        <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
                         <ScreenHeading title="Your reservations" glyph="bookmark" subtitle="The gifts you've reserved across shared lists." />
                     </View>
                 }

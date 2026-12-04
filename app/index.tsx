@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -22,6 +23,7 @@ type HomeList = List & {
 type HomeLists = { owned: HomeList[]; shared: HomeList[] };
 type HomeResult = { token: string; lists?: HomeLists; error?: boolean };
 const EMPTY_LISTS: HomeList[] = [];
+const HELP_HIDDEN_KEY = 'hintdrop.homeHelpHidden';
 const timestamp = (date?: string | null) => (date ? Date.parse(date) || 0 : 0);
 const lastEditedAt = (list: HomeList) => Math.max(timestamp(list.updated_at), timestamp(list.last_gift_added_at));
 const listName = (list: HomeList) => list.name || 'Untitled list';
@@ -39,6 +41,20 @@ export default function HomePage() {
     const [choice, setChoice] = useState<{ token: string; id: number }>();
     const [choosing, setChoosing] = useState(false);
     const [capturing, setCapturing] = useState(false);
+    const [showHelp, setShowHelp] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        AsyncStorage.getItem(HELP_HIDDEN_KEY)
+            .then(hidden => { if (active) setShowHelp(hidden !== 'yes'); })
+            .catch(() => { if (active) setShowHelp(true); });
+        return () => { active = false; };
+    }, []);
+
+    const hideHelp = () => {
+        setShowHelp(false);
+        void AsyncStorage.setItem(HELP_HIDDEN_KEY, 'yes').catch(() => {});
+    };
 
     useFocusEffect(useCallback(() => {
         if (!token) {
@@ -175,6 +191,18 @@ export default function HomePage() {
                     </View>
 
                     {renderContent()}
+                    {showHelp ? (
+                        <View style={styles.homeHelpRow}>
+                            <Pressable accessibilityRole="button" style={styles.homeChange}
+                                onPress={() => navigation.navigate('GettingStarted')}>
+                                <Text style={styles.backText}>Need help?</Text>
+                            </Pressable>
+                            <Pressable accessibilityRole="button" accessibilityLabel="Hide help link on Home"
+                                style={styles.homeChange} onPress={hideHelp}>
+                                <Text style={styles.caption}>Hide</Text>
+                            </Pressable>
+                        </View>
+                    ) : null}
                     {token ? (
                         <CollectionRow title="Your reservations" subtitle="See the gifts you've reserved."
                             styles={styles} onPress={() => navigation.navigate('Reservations')} />

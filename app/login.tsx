@@ -3,7 +3,7 @@ import { useState, useCallback } from 'react';
 import apiCall from '@/services/apiCall';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { AuthResponse, LoginPageProps, RegisterPageProps } from '@/types';
 import { useLoginStyles } from '@/styles';
 import useAvailabilityCheck, { getUsernameIssue, getUsernameMessage } from '@/hooks/useAvailablityCheck';
@@ -13,7 +13,7 @@ import { useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
 import EmailStatusIndicator from '@/components/emailStatusIndicator';
 
-const LoginContents = ({ styles, navigation }: LoginPageProps) => {
+const LoginContents = ({ styles, onSignedIn }: LoginPageProps) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
@@ -23,7 +23,7 @@ const LoginContents = ({ styles, navigation }: LoginPageProps) => {
                 setEmail('');
                 setPassword('');
                 login(response);
-                navigation.navigate("Main", { screen: "Home" });
+                onSignedIn();
         }).catch(err => {
             console.error("Login error:", err);
             Alert.alert("Login Error", err.message || 'An error occurred during login');
@@ -60,7 +60,7 @@ const LoginContents = ({ styles, navigation }: LoginPageProps) => {
     );
 };
 
-const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps) => {
+const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps) => {
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -86,8 +86,8 @@ const RegisterContents = ({ styles, navigation, setIsLogin }: RegisterPageProps)
                 setUsername('');
                 setPassword('');
                 setIsLogin(true);
-                login(response)
-                navigation.navigate("Main", { screen: "Home" });
+                login(response);
+                onSignedIn();
             }).catch(err => {
                 console.error("Registration error:", err);
                 Alert.alert("Registration Error", err.message || 'An error occurred during registration');
@@ -144,7 +144,16 @@ const LoginPage = () => {
     const navigation = useAppNavigation();
     const [isLogin, setIsLogin] = useState(true);
 
-    useFocusEffect(useCallback(() => { if (token) navigation.navigate("Main", { screen: "Home" }); }, [token, navigation]));
+    const fromGuide = useRoute().name === 'GuideLogin';
+
+    useFocusEffect(useCallback(() => {
+        if (token && !fromGuide) navigation.navigate("Main", { screen: "Home" });
+    }, [token, fromGuide, navigation]));
+
+    const onSignedIn = () => {
+        if (fromGuide) navigation.goBack();
+        else navigation.navigate("Main", { screen: "Home" });
+    };
 
     const switchPage = () => setIsLogin(!isLogin);
 
@@ -158,10 +167,16 @@ const LoginPage = () => {
                     <View style={styles.authStack}>
                         <ScreenHeading title={isLogin ? 'Welcome back' : 'Create an account'} glyph="drop"
                             subtitle={isLogin ? 'Log in to pick up where you left off.' : "Save gift ideas and share them when you're ready."} />
-                        {isLogin ? <LoginContents styles={styles} navigation={navigation}/> : <RegisterContents styles={styles} navigation={navigation} setIsLogin={setIsLogin} />}
+                        {isLogin ? <LoginContents styles={styles} onSignedIn={onSignedIn} />
+                            : <RegisterContents styles={styles} onSignedIn={onSignedIn} setIsLogin={setIsLogin} />}
                         <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={switchPage}>
                             <Text style={styles.secondaryButtonText}>{isLogin ? 'Create an account' : 'Back to log in'}</Text>
                         </TouchableOpacity>
+                        {fromGuide ? (
+                            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => navigation.goBack()}>
+                                <Text style={styles.secondaryButtonText}>Back to the guide</Text>
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
