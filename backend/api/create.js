@@ -2,7 +2,7 @@ import { ApiError } from "../functions.js";
 import {User, List, UserList, Gift } from "../models.js";
 import { sequelize } from "../models.js";
 import { mkdir, writeFile } from "fs/promises";
-import { join } from "path";
+import { giftPhotoDirectory, giftPhotoPath } from "../giftPhotos.js";
 import sharp from "sharp";
 
 export const createList = async (req) => {
@@ -73,9 +73,8 @@ export const addToList = async (req) => {
 		});
 
 		if (imageBuffer) {
-			const imageDirectory = join(process.cwd(), "public", "images", "gifts");
-			await mkdir(imageDirectory, { recursive: true });
-			await writeFile(join(imageDirectory, `${gift.id}.png`), imageBuffer);
+			await mkdir(giftPhotoDirectory, { recursive: true });
+			await writeFile(giftPhotoPath(gift.id, 1), imageBuffer);
 		}
 
 		return {status: 201, content: {giftId: gift.id}};

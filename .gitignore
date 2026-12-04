@@ -32,9 +32,11 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+*.crt
 
 # local env files
 .env*.local
+.hintdrop-supabase-images/
 .env
 
 # typescript

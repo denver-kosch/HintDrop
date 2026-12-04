@@ -289,7 +289,10 @@ const createLoginStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => 
 		safeArea: base.safeArea,
 		container: base.screen,
 		scrollContent: { ...base.scrollContent, flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
-		authStack: { width: '100%', maxWidth: 420, gap: SPACING.lg },
+			authStack: { width: '100%', maxWidth: 420, gap: SPACING.lg },
+		socialButtons: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: SPACING.md },
+		googleButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } satisfies ViewStyle,
+		googleButtonImage: { width: 40, height: 40 },
 		form: {
 			...base.card,
 			width: '100%',

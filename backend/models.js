@@ -1,12 +1,21 @@
 import { Sequelize, DataTypes } from "sequelize";
-import {DB_USER, DB_PASS, DB_HOST, DB_PORT, DB_NAME} from "./config.js";
+import { readFileSync } from "node:fs";
+import { DB_USER, DB_PASS, DB_HOST, DB_PORT, DB_NAME, DB_SSL_CA_FILE, DB_SYNC, USE_SUPABASE_AUTH } from "./config.js";
 
-export const sequelize = new Sequelize(`postgresql://${DB_USER}:${DB_PASS}@${DB_HOST}:${DB_PORT}/${DB_NAME}`, {logging: false});
+export const sequelize = new Sequelize(DB_NAME, DB_USER, DB_PASS, {
+	dialect: "postgres",
+	host: DB_HOST,
+	port: Number(DB_PORT || 5432),
+	logging: false,
+	...(DB_SSL_CA_FILE ? {
+		dialectOptions: { ssl: { ca: readFileSync(DB_SSL_CA_FILE, "utf8"), rejectUnauthorized: true } },
+	} : {}),
+});
 export const connectDB = async () => {
 	try {
 		await sequelize.authenticate();
 		console.log('Connection has been established successfully.');
-		await syncDB();
+		if (DB_SYNC) await syncDB();
 	} catch (error) {
 		throw new Error('Unable to connect to the database: ' + error.message);
 	}
@@ -38,8 +47,9 @@ export const User = sequelize.define("User", {
 	},
 	password_hash: {
 		type: DataTypes.STRING,
-		allowNull: false
+		allowNull: USE_SUPABASE_AUTH
 	},
+	...(USE_SUPABASE_AUTH ? { auth_user_id: { type: DataTypes.UUID, unique: true } } : {}),
 	first_name: {
 		type: DataTypes.STRING,
 		allowNull: true,

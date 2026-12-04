@@ -7,7 +7,9 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { ApiError, asyncHandler, handleError } from './functions.js';
 import { register, login, requireAuth } from './api/authentication.js';
-import { SERVER_HOST, SERVER_PORT } from './config.js';
+import { SERVER_HOST, SERVER_PORT, USE_SUPABASE_AUTH } from './config.js';
+import { readSupabaseProfile, createSupabaseProfile } from './api/supabaseAuth.js';
+import { profilePhotoDirectory } from './giftPhotos.js';
 import { createList, addToList, shareList } from './api/create.js';
 import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers, getReservedGifts } from './api/read.js';
 import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
@@ -30,11 +32,12 @@ const readGiftUpload = (req, res, next) => giftPhotoUpload(req, res, error => {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 app.use(express.json(), cors(), express.urlencoded({ extended: true }));
-app.use('/images/profilePic', express.static(join(__dirname, 'public', 'images', 'profilePic')));
+app.get('/images/profilePic/placeholder.png', (_req, res) => res.sendFile(join(__dirname, 'public/images/profilePic/placeholder.png')));
+app.use('/images/profilePic', express.static(fileURLToPath(profilePhotoDirectory)));
 const server = createServer(app);
 
 app.use((req, res, next) => {
-    console.log(`[${new Date().toLocaleString()}] ${req.method} ${req.originalUrl}`);
+    console.log(`[${new Date().toLocaleString()}] ${req.method} ${req.path}`);
     next();
 });
 
@@ -48,9 +51,13 @@ app.use((req, res, next) => {
 })();
 
 // Authentication routes
-app.post('/auth/register', asyncHandler(register));
-
-app.post('/auth/login', asyncHandler(login));
+if (USE_SUPABASE_AUTH) {
+	app.get('/auth/profile', asyncHandler(readSupabaseProfile));
+	app.post('/auth/profile', asyncHandler(createSupabaseProfile));
+} else {
+	app.post('/auth/register', asyncHandler(register));
+	app.post('/auth/login', asyncHandler(login));
+}
 
 // User routes
 app.get('/users/me', requireAuth, asyncHandler(getProfileInfo));
@@ -59,9 +66,10 @@ app.get('/users/find', requireAuth, asyncHandler(findUsers));
 
 app.patch('/users/me', requireAuth, asyncHandler(updateUser));
 
-app.delete('/users/me', requireAuth, asyncHandler(deleteUser));
-
-app.patch('/users/me/password', requireAuth, asyncHandler(updateUserPassword));
+if (!USE_SUPABASE_AUTH) {
+	app.delete('/users/me', requireAuth, asyncHandler(deleteUser));
+	app.patch('/users/me/password', requireAuth, asyncHandler(updateUserPassword));
+}
 
 app.patch('/users/me/profile-picture', requireAuth, upload.single('image'), asyncHandler(updateProfilePic));
 
@@ -98,3 +106,19 @@ app.delete('/gifts/:giftId', requireAuth, asyncHandler(deleteGift));
 app.patch('/gifts/:giftId/reserve', requireAuth, asyncHandler(reserveGift));
 
 app.patch('/gifts/:giftId/unreserve', requireAuth, asyncHandler(unreserveGift));
+
+// Exported web preview only. Do not serve the checkout or Metro over Tailscale.
+if (USE_SUPABASE_AUTH && SERVER_HOST === '127.0.0.1' && process.env.HINTDROP_PHONE_PREVIEW_DIR) {
+    app.use(express.static(process.env.HINTDROP_PHONE_PREVIEW_DIR, {
+        dotfiles: 'deny',
+        setHeaders: res => {
+            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('Referrer-Policy', 'no-referrer');
+        },
+    }));
+}
+
+app.use((error, _req, res, next) => {
+    if (res.headersSent || !(error instanceof ApiError)) return next(error);
+    handleError(error, res);
+});

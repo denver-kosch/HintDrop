@@ -1,4 +1,5 @@
-import { Text, View, Image, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { profilePhotoUrl } from '@/services/serverEndpoint';
+import { Alert, Text, View, Image, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import ScreenHeading from '@/components/screenHeading';
 import { ForwardIcon, HintGlyph, type HintGlyphName } from '@/hooks/icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +14,7 @@ import PasswordModal from '@/components/modals/editPasswordModal';
 import { applyProfile, logout as lo } from '@/services/storeFuncs';
 import { useProfile, useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
+import { supabase } from '@/services/supabaseClient';
 
 const ProfilePage = () => {
 	const navigation = useAppNavigation();
@@ -28,7 +30,11 @@ const ProfilePage = () => {
 	const [passwordModalVisible, setPasswordModalVisible] = useState(false);
 	
 
-	const logout = () => {
+	const logout = async () => {
+		if (supabase) {
+			const { error } = await supabase.auth.signOut({ scope: 'local' });
+			if (error) { Alert.alert('Could not log out', error.message); return; }
+		}
 		lo();
 		navigation.navigate("Main", { screen: "Home" });
 	};
@@ -50,7 +56,7 @@ const ProfilePage = () => {
 				fetchProfile();
 				return;
 			}
-			logout();
+			lo();
 			setOwnedListsCount(0);
 			setSharedListsCount(0);
 			navigation.navigate("Main", { screen: "Home" });
@@ -68,8 +74,8 @@ const ProfilePage = () => {
 	const settings: { label: string; glyph: HintGlyphName; onPress: () => void }[] = [
 		{ label: 'Edit profile', glyph: 'pencil', onPress: () => setEditModalVisible(true) },
 		{ label: 'Notification settings', glyph: 'bell', onPress: () => setNotificationsModalVisible(true) },
-		{ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) },
 	];
+	if (!supabase) settings.push({ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) });
 	const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ');
 	const initials = ([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || profile.username?.slice(0, 2) || '?').toUpperCase();
 	
@@ -83,7 +89,7 @@ const ProfilePage = () => {
 						<View style={styles.profileIdentity}>
 							<View style={styles.avatarShell}>
 								<Text style={styles.avatarInitials} accessible={false}>{initials}</Text>
-								{profile.profilePic ? <Image source={{ uri: profile.profilePic }} style={styles.profilePic} resizeMode="cover" accessibilityLabel="Profile photo" /> : null}
+								{profile.profilePic ? <Image source={{ uri: profilePhotoUrl(profile.profilePic) }} style={styles.profilePic} resizeMode="cover" accessibilityLabel="Profile photo" /> : null}
 							</View>
 							<View style={styles.profileIdentityCopy}>
 								<Text style={styles.profileName}>{displayName || (profile.username ? `@${profile.username}` : 'Your profile')}</Text>

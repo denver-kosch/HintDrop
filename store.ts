@@ -3,6 +3,7 @@ import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { persistStore, persistReducer, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER, PersistConfig, Storage } from "redux-persist";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
+import { supabaseAuthEnabled } from "./services/supabaseSettings";
 
 type AuthState = { token: string | null };
 
@@ -73,9 +74,9 @@ const settingsSlice = createSlice({
 	}
 });
 
-const persistAuthConfig: PersistConfig<AuthState> = { key: "auth", storage: persistStorage };
+const persistAuthConfig: PersistConfig<AuthState> = { key: "auth", storage: supabaseAuthEnabled ? createNoopStorage() : persistStorage };
 
-const persistUserConfig: PersistConfig<UserState> = { key: "user", storage: persistStorage };
+const persistUserConfig: PersistConfig<UserState> = { key: "user", storage: supabaseAuthEnabled ? createNoopStorage() : persistStorage };
 
 const persistSettingsConfig: PersistConfig<SettingsState> = { key: "settings", storage: persistStorage };
 
@@ -90,7 +91,7 @@ export const store = configureStore({
 		settings: persistedSettingsReducer
 	},
 	middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: { ignoredActions: [ FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER ] }}),
-	devTools: true,
+	devTools: !supabaseAuthEnabled,
 });
 
 export const persistor = persistStore(store);

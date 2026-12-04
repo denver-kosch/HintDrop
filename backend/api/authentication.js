@@ -1,7 +1,8 @@
 import { User } from '../models.js';
 import { ApiError } from '../functions.js';
 import jwt from 'jsonwebtoken';
-import { SECRET } from '../config.js';
+import { SECRET, USE_SUPABASE_AUTH } from '../config.js';
+import { getSupabaseUser } from './supabaseAuth.js';
 import { hash, compare } from 'bcrypt';
 
 
@@ -54,14 +55,22 @@ export const requireAuth = async (req, res, next) => {
 		const token = req.headers.authorization?.split(" ")[1];
 		if (!token) throw new ApiError(401, "No token provided");
 		
+		if (USE_SUPABASE_AUTH) {
+			const account = await getSupabaseUser(req);
+			const profile = await User.findOne({ where: { auth_user_id: account.id }, attributes: ['id'] });
+			if (!profile) throw new ApiError(403, 'Choose a HintDrop username first');
+			req.user = { id: profile.id };
+			return next();
+		}
+
 		const decoded = jwt.verify(token, SECRET);
 		const user = await User.count({where: {id: decoded.id}});
 		if (!user) throw new ApiError(401, "No user found");
 		req.user = decoded;
 
 		next();
-	} catch {
-		next(new ApiError(401, "Invalid token"));
+	} catch (error) {
+		next(error instanceof ApiError && error.status !== 401 ? error : new ApiError(401, "Invalid token"));
 	}
 };
 

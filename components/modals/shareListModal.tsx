@@ -1,3 +1,4 @@
+import { profilePhotoUrl } from '@/services/serverEndpoint';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ListModalFrame from '@/components/modals/listModalFrame';
@@ -103,7 +104,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     const avatar = (user: Recipient) => (
         <View style={styles.recipientAvatar}>
             <Text style={styles.recipientInitial}>{user.username[0]?.toUpperCase()}</Text>
-            {user.profilePic ? <Image source={{ uri: user.profilePic }} style={styles.recipientPhoto} /> : null}
+            {user.profilePic ? <Image source={{ uri: profilePhotoUrl(user.profilePic) }} style={styles.recipientPhoto} /> : null}
         </View>
     );
 

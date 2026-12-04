@@ -2,10 +2,11 @@ import bcrypt from "bcrypt";
 import { sequelize, User, List, Gift, UserList } from "../models.js";
 import { ApiError } from "../functions.js";
 import sharp from "sharp";
-import { join } from "path";
+import { fileURLToPath } from "node:url";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { giftPhotoDirectory, giftPhotoPath } from "../giftPhotos.js";
+import { giftPhotoDirectory, giftPhotoPath, profilePhotoDirectory, profilePhotoPath } from "../giftPhotos.js";
 import { Op } from "sequelize";
+import { USE_SUPABASE_AUTH } from "../config.js";
 
 const ALLOWED_UPDATED_USER_FIELDS = ["username", "email", "first_name", "last_name", "phone_num", "notifications_enabled"];
 
@@ -21,6 +22,7 @@ export const updateUser = async (req) => {
 	
 	try {
 		if (!keys.length) throw new ApiError(400, "No fields to update");
+		if (USE_SUPABASE_AUTH && keys.includes("email")) throw new ApiError(400, "Change your email through Supabase Auth");
 		const invalidKeys = keys.filter(key => !ALLOWED_UPDATED_USER_FIELDS.includes(key));
 		if (invalidKeys.length) throw new ApiError(400, `Invalid fields: ${invalidKeys.join(", ")}`);
 
@@ -216,7 +218,8 @@ export const updateProfilePic = async (req) => {
 		if (!req.file?.buffer) throw new ApiError(400, "No image provided");
 		const imageBuffer = req.file.buffer;
 		
-		const imagePath = join(process.cwd(), 'public', 'images', 'profilePic', `${id}.png`);
+		await mkdir(profilePhotoDirectory, { recursive: true });
+		const imagePath = fileURLToPath(profilePhotoPath(id));
 		await sharp(imageBuffer).trim().resize(200, 200).composite([{input: Buffer.from(`<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="100" fill="white"/></svg>`), blend: 'dest-in'}]).png().toFile(imagePath);
 
 		if (!user.has_pfp) user.has_pfp = true;

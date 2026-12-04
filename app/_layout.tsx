@@ -21,6 +21,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { HomeIcon, ListIcon, ProfileIcon } from '@/hooks/icons';
 import { COLORS } from '../styles';
 import AddGiftPage from './addGiftToList';
+import SupabaseSessionGate from '@/components/supabaseSessionGate';
 
 
 const Stack = createNativeStackNavigator();
@@ -86,12 +87,14 @@ export default function RootLayout() {
 		<Provider store={store}>
 			<PersistGate loading={<ActivityIndicator/>} persistor={persistor}>
 				<SafeAreaProvider>
-					<NavigationContainer theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-						<Stack.Navigator initialRouteName='Main'>
-							{Screens.map(({ name, component, options }) => (<Stack.Screen key={name} name={name} component={component} options={options} />))}
-						</Stack.Navigator>
-						<StatusBar style="auto" />
-					</NavigationContainer>
+					<SupabaseSessionGate>
+						<NavigationContainer theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+							<Stack.Navigator initialRouteName='Main'>
+								{Screens.map(({ name, component, options }) => (<Stack.Screen key={name} name={name} component={component} options={options} />))}
+							</Stack.Navigator>
+							<StatusBar style="auto" />
+						</NavigationContainer>
+					</SupabaseSessionGate>
 				</SafeAreaProvider>
 			</PersistGate>
 		</Provider>

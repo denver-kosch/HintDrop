@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "owner": "dkosch1",
-    "scheme": "myapp",
+    "scheme": ["myapp", "com.dkosch.hintdrop"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
