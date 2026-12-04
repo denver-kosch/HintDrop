@@ -38,7 +38,7 @@ const ListDetailsPage = () => {
                 setGifts(result.gifts);
             }
         } catch {
-            if (!signal?.aborted) setLoadError('Couldn’t load this list.');
+            if (!signal?.aborted) setLoadError("Couldn't load this list.");
         } finally {
             if (!signal?.aborted) setLoading(false);
         }
@@ -58,7 +58,7 @@ const ListDetailsPage = () => {
             await apiCall(`lists/${id}`, { method: 'DELETE' });
             navigation.goBack();
         } catch (err) {
-            setDeleteError(err instanceof Error ? err.message : 'Couldn’t delete the list.');
+            setDeleteError(err instanceof Error ? err.message : "Couldn't delete the list.");
         } finally {
             setDeleting(false);
         }
@@ -75,7 +75,7 @@ const ListDetailsPage = () => {
             });
             setList(current => current?.id === list.id ? { ...current, pinned_at } : current);
         } catch {
-            setPinError('Couldn’t update this shortcut. Try again.');
+            setPinError("Couldn't update this shortcut. Try again.");
         } finally {
             pinSubmitting.current = false;
             setPinBusy(false);
@@ -127,7 +127,7 @@ const ListDetailsPage = () => {
                 ListEmptyComponent={!loading && !loadError ? (
                     <View style={styles.card}>
                         <Text style={styles.cardTitle}>No gifts yet</Text>
-                        <Text style={styles.muted}>{isOwner ? 'Add a gift to get this list started.' : 'There’s nothing on this list yet.'}</Text>
+                        <Text style={styles.muted}>{isOwner ? 'Add a gift to get this list started.' : "There's nothing on this list yet."}</Text>
                     </View>
                 ) : undefined}
                 renderItem={({ item }) => {

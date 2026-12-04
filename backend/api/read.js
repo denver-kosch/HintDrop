@@ -2,6 +2,7 @@ import { User, List, UserList, Gift } from "../models.js";
 import { ApiError, makeBackendUrl } from "../functions.js";
 import { Op, fn, col } from "sequelize";
 import { readFile } from "node:fs/promises";
+import { giftPhotoPath } from "../giftPhotos.js";
 
 const flattenMembership = (membership) => {
 	const { members, is_shareable, ...listData } = membership.list.toJSON();
@@ -221,6 +222,39 @@ export const checkKey = async (req) => {
 	}
 };
 
+export const getReservedGifts = async (req, res) => {
+	const userId = req.user.id;
+	const gifts = await Gift.findAll({
+		where: { reserved_by_user_id: userId },
+		attributes: ["id", "name", "price"],
+		include: [{
+			model: List,
+			attributes: ["name"],
+			required: true,
+			include: [{
+				model: UserList,
+				attributes: [],
+				where: { user_id: userId, archived_at: null, role: { [Op.in]: ["viewer", "editor"] } },
+				required: true,
+			}],
+		}],
+		order: [[List, "name", "ASC"], ["name", "ASC"], ["id", "ASC"]],
+	});
+
+	res.set("Cache-Control", "private, no-store");
+	return {
+		status: 200,
+		content: {
+			gifts: gifts.map(gift => ({
+				id: gift.id,
+				name: gift.name,
+				price: gift.price,
+				list_name: gift.List.name,
+			})),
+		},
+	};
+};
+
 const findAccessibleGift = async (req, options = {}) => {
 	const { giftId } = req.params;
 	if (!/^\d+$/.test(giftId)) throw new ApiError(404, "Gift not found");
@@ -243,11 +277,11 @@ export const getGift = async (req, res) => {
 };
 
 export const getGiftPhoto = async (req, res) => {
-	const { gift } = await findAccessibleGift(req, { attributes: ["id", "list_id", "has_image"] });
+	const { gift } = await findAccessibleGift(req, { attributes: ["id", "list_id", "has_image", "image_version"] });
 	if (!gift.has_image) throw new ApiError(404, "Gift photo not found");
 
 	try {
-		const photo = await readFile(new URL(`../public/images/gifts/${gift.id}.png`, import.meta.url));
+		const photo = await readFile(giftPhotoPath(gift.id, gift.image_version));
 		res.set("Cache-Control", "private, no-store").type("png").send(photo);
 	} catch (error) {
 		if (error.code === "ENOENT") throw new ApiError(404, "Gift photo not found");

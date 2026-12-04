@@ -10,6 +10,7 @@ export type RootStackParamList = {
     EditProfile: undefined;
     Register: undefined;
     GiftDetail: { id: number };
+    Reservations: undefined;
     AddGift: { listId: number; productUrl?: string; returnToList?: boolean; editGift?: never }
         | { editGift: Gift; listId?: never; productUrl?: never; returnToList?: never };
 };
@@ -132,6 +133,13 @@ export type List = {
 
 export type GiftReservation = 'available' | 'mine' | 'taken';
 
+export type ReservedGift = {
+    id: number;
+    name: string;
+    list_name: string;
+    price: string | number | null;
+};
+
 export type GiftPriority = 'low' | 'medium' | 'high';
 
 export type Gift = {
@@ -141,6 +149,7 @@ export type Gift = {
     price?: number;
     url?: string;
     image_url?: string;
+    has_image?: boolean;
     quantity?: number;
     priority?: GiftPriority | null;
     reservation?: GiftReservation;

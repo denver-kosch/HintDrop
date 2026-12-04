@@ -5,11 +5,11 @@ import cors from 'cors';
 import multer from 'multer';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { asyncHandler } from './functions.js';
+import { ApiError, asyncHandler, handleError } from './functions.js';
 import { register, login, requireAuth } from './api/authentication.js';
 import { SERVER_HOST, SERVER_PORT } from './config.js';
 import { createList, addToList, shareList } from './api/create.js';
-import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers } from './api/read.js';
+import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers, getReservedGifts } from './api/read.js';
 import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
 import { deleteList, deleteGift, deleteUser, revokeListAccess } from './api/delete.js';
 import { previewProductLink } from './api/productPreview.js';
@@ -17,6 +17,16 @@ import { previewProductLink } from './api/productPreview.js';
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
+const giftPhotoUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 12 * 1024 * 1024, fields: 1, fieldSize: 64 * 1024 },
+}).single('image');
+
+const readGiftUpload = (req, res, next) => giftPhotoUpload(req, res, error => {
+    if (!error) return next();
+    const tooLarge = error.code === 'LIMIT_FILE_SIZE';
+    handleError(new ApiError(tooLarge ? 413 : 400, tooLarge ? 'Choose a photo under 12 MB.' : 'Invalid gift photo upload.'), res);
+});
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 app.use(express.json(), cors(), express.urlencoded({ extended: true }));
@@ -77,10 +87,11 @@ app.delete('/lists/:listId/members/:membershipId', requireAuth, asyncHandler(rev
 
 // Gift routes
 app.post('/gifts/preview', requireAuth, asyncHandler(previewProductLink));
+app.get('/gifts/reservations', requireAuth, asyncHandler(getReservedGifts));
 app.get('/gifts/:giftId', requireAuth, asyncHandler(getGift));
 app.get('/gifts/:giftId/photo', requireAuth, asyncHandler(getGiftPhoto));
 
-app.patch('/gifts/:giftId', requireAuth, asyncHandler(updateGift));
+app.patch('/gifts/:giftId', requireAuth, readGiftUpload, asyncHandler(updateGift));
 
 app.delete('/gifts/:giftId', requireAuth, asyncHandler(deleteGift));
 

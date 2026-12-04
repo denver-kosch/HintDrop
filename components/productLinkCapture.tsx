@@ -28,7 +28,7 @@ export default function ProductLinkCapture({ destination, onContinue, onCancel }
     const acceptPaste = (text: string) => {
         const url = normalizeProductLink(text);
         if (!url) {
-            setError(text.trim() ? 'The clipboard doesn’t contain a valid product link.' : 'Copy a product link first.');
+            setError(text.trim() ? "The clipboard doesn't contain a valid product link." : 'Copy a product link first.');
             return;
         }
         update(url);
@@ -39,7 +39,7 @@ export default function ProductLinkCapture({ destination, onContinue, onCancel }
             const text = await Clipboard.getStringAsync();
             if (active.current && attempt === readRevision.current) acceptPaste(text);
         } catch {
-            if (active.current && attempt === readRevision.current) setError('Couldn’t paste. Try pasting directly into the link field.');
+            if (active.current && attempt === readRevision.current) setError("Couldn't paste. Try pasting directly into the link field.");
         }
     };
 
@@ -60,7 +60,7 @@ export default function ProductLinkCapture({ destination, onContinue, onCancel }
     return (
         <View style={styles.homeLinkCard}>
             <Text accessibilityRole="header" style={styles.cardTitle}>Paste a product link</Text>
-            <Text style={styles.muted}>{destination ? `Adding to ${destination}. You’ll review the gift before saving.`
+            <Text style={styles.muted}>{destination ? `Adding to ${destination}. You'll review the gift before saving.`
                 : 'Create your first list, then finish adding this gift.'}</Text>
             <TextInput accessibilityLabel="Product link" autoCapitalize="none" autoCorrect={false} keyboardType="url"
                 style={styles.homeLinkInput} placeholder="https://…" placeholderTextColor={styles.homeLinkPlaceholder.color}

@@ -34,7 +34,7 @@ const ListsPage = () => {
         setError('');
         apiCall<{ lists: Lists }>('lists', { signal: controller.signal })
             .then(result => { if (!controller.signal.aborted) setLists(result.lists); })
-            .catch(() => { if (!controller.signal.aborted) setError('Couldn’t load your lists.'); })
+            .catch(() => { if (!controller.signal.aborted) setError("Couldn't load your lists."); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [token, retry]));

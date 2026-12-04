@@ -157,7 +157,7 @@ const LoginPage = () => {
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.authStack}>
                         <ScreenHeading title={isLogin ? 'Welcome back' : 'Create an account'} glyph="drop"
-                            subtitle={isLogin ? 'Log in to pick up where you left off.' : 'Save gift ideas and share them when you’re ready.'} />
+                            subtitle={isLogin ? 'Log in to pick up where you left off.' : "Save gift ideas and share them when you're ready."} />
                         {isLogin ? <LoginContents styles={styles} navigation={navigation}/> : <RegisterContents styles={styles} navigation={navigation} setIsLogin={setIsLogin} />}
                         <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={switchPage}>
                             <Text style={styles.secondaryButtonText}>{isLogin ? 'Create an account' : 'Back to log in'}</Text>

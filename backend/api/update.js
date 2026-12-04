@@ -3,6 +3,8 @@ import { sequelize, User, List, Gift, UserList } from "../models.js";
 import { ApiError } from "../functions.js";
 import sharp from "sharp";
 import { join } from "path";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { giftPhotoDirectory, giftPhotoPath } from "../giftPhotos.js";
 import { Op } from "sequelize";
 
 const ALLOWED_UPDATED_USER_FIELDS = ["username", "email", "first_name", "last_name", "phone_num", "notifications_enabled"];
@@ -103,58 +105,104 @@ export const setListPin = async (req) => {
 	return { status: 200, content: { pinned_at: pinnedAt } };
 };
 
-export const updateGift = async (req) => {
-	const { name, description, url, price, quantity, priority } = req.body;
+const readGiftDetails = req => {
+	if (!req.is("multipart/form-data")) return req.body ?? {};
+	if (!req.file) throw new ApiError(400, "No gift photo provided");
+	try {
+		const details = JSON.parse(req.body.details ?? "{}");
+		if (!details || typeof details !== "object" || Array.isArray(details)) throw new Error();
+		return details;
+	} catch {
+		throw new ApiError(400, "Invalid gift details");
+	}
+};
+
+const saveGiftPhoto = async (gift, file, transaction) => {
+	let photo;
+	try {
+		photo = await sharp(file.buffer, { limitInputPixels: 40_000_000 })
+			.rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).png().toBuffer();
+	} catch {
+		throw new ApiError(400, "Could not read this image. Try a JPG or PNG.");
+	}
+
+	const version = Math.max(gift.image_version, 1) + 1;
+	const newPhoto = giftPhotoPath(gift.id, version);
+	await mkdir(giftPhotoDirectory, { recursive: true });
+	try {
+		await writeFile(newPhoto, photo);
+		gift.has_image = true;
+		gift.image_version = version;
+		await gift.save({ transaction });
+	} catch (error) {
+		await rm(newPhoto, { force: true }).catch(() => {});
+		throw error;
+	}
+};
+
+export const updateGift = async req => {
+	const { name, description, url, price, quantity, priority } = readGiftDetails(req);
 	const { giftId } = req.params;
 	const id = req.user.id;
+	let previousPhoto;
 
 	try {
-		const gift = await Gift.findByPk(giftId);
-		if (!gift) throw new ApiError(404, "Gift not found");
+		await sequelize.transaction(async transaction => {
+			const gift = await Gift.findByPk(giftId, { transaction, lock: true });
+			if (!gift) throw new ApiError(404, "Gift not found");
 
-		const access = await UserList.count({ where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["owner", "editor"] }, archived_at: null }, });
-        if (!access) throw new ApiError(403, "Not permitted to update gift");
+			const access = await UserList.count({
+				where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["owner", "editor"] }, archived_at: null },
+				transaction,
+			});
+			if (!access) throw new ApiError(403, "Not permitted to update gift");
 
-		if (name !== undefined) {
-			if (typeof name !== "string" || !name.trim() || name.trim().length > 255) throw new ApiError(400, "Enter a gift name up to 255 characters");
-			gift.name = name.trim();
-		}
-		if (description !== undefined) {
-			if (description !== null && typeof description !== "string") throw new ApiError(400, "Invalid notes");
-			gift.description = description?.trim() || null;
-		}
-		if (url !== undefined) {
-			if (url !== null && typeof url !== "string") throw new ApiError(400, "Invalid product link");
-			const link = url?.trim();
-			if (link) {
-				const parsed = URL.parse(link);
-				if (!parsed || !["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || link.length > 2048) {
-					throw new ApiError(400, "Invalid product link");
+			if (name !== undefined) {
+				if (typeof name !== "string" || !name.trim() || name.trim().length > 255) throw new ApiError(400, "Enter a gift name up to 255 characters");
+				gift.name = name.trim();
+			}
+			if (description !== undefined) {
+				if (description !== null && typeof description !== "string") throw new ApiError(400, "Invalid notes");
+				gift.description = description?.trim() || null;
+			}
+			if (url !== undefined) {
+				if (url !== null && typeof url !== "string") throw new ApiError(400, "Invalid product link");
+				const link = url?.trim();
+				if (link) {
+					const parsed = URL.parse(link);
+					if (!parsed || !["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || link.length > 2048) {
+						throw new ApiError(400, "Invalid product link");
+					}
 				}
+				gift.url = link || null;
 			}
-			gift.url = link || null;
-		}
-		if (price !== undefined) {
-			const amount = price === null ? null : Number(price);
-			if (price !== null && (typeof price !== "number" && typeof price !== "string" || !String(price).trim() || !Number.isFinite(amount) || amount < 0 || amount > 99999999.99)) {
-				throw new ApiError(400, "Invalid price");
+			if (price !== undefined) {
+				const amount = price === null ? null : Number(price);
+				if (price !== null && (typeof price !== "number" && typeof price !== "string" || !String(price).trim() || !Number.isFinite(amount) || amount < 0 || amount > 99999999.99)) {
+					throw new ApiError(400, "Invalid price");
+				}
+				gift.price = amount;
 			}
-			gift.price = amount;
-		}
-		if (quantity !== undefined) {
-			if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647) throw new ApiError(400, "Invalid quantity");
-			gift.quantity = quantity;
-		}
-		if (priority !== undefined) {
-			if (priority !== null && !["low", "medium", "high"].includes(priority)) throw new ApiError(400, "Invalid priority");
-			gift.priority = priority;
-		}
+			if (quantity !== undefined) {
+				if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2147483647) throw new ApiError(400, "Invalid quantity");
+				gift.quantity = quantity;
+			}
+			if (priority !== undefined) {
+				if (priority !== null && !["low", "medium", "high"].includes(priority)) throw new ApiError(400, "Invalid priority");
+				gift.priority = priority;
+			}
 
-		await gift.save();
-
-		return {status: 200};
+			if (req.file) {
+				if (gift.has_image) previousPhoto = giftPhotoPath(gift.id, gift.image_version);
+				await saveGiftPhoto(gift, req.file, transaction);
+			} else {
+				await gift.save({ transaction });
+			}
+		});
+		if (previousPhoto) await rm(previousPhoto, { force: true }).catch(() => console.warn("Previous gift photo could not be removed"));
+		return { status: 200 };
 	} catch (error) {
-		throw error instanceof ApiError ? error : new ApiError(500, error.message);
+		throw error instanceof ApiError ? error : new ApiError(500, "Could not save the gift");
 	}
 };
 

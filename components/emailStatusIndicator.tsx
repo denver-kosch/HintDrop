@@ -12,7 +12,7 @@ const EmailStatusIndicator = ({status}: { status: FieldStatus }) => {
 		case "invalid":
 			return <Text style={[styles.status, styles.invalid]}>Invalid email</Text>;
 		case "unavailable":
-			return <Text style={[styles.status, styles.invalid]}>Couldn’t check email availability.</Text>;
+			return <Text style={[styles.status, styles.invalid]}>Couldn't check email availability.</Text>;
 		default:
 			return <Text style={styles.status}> </Text>;
 	}

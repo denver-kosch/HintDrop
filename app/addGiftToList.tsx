@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddGiftStyles } from '@/styles';
 import type { GiftPriority, RootStackParamList } from '@/types';
 import apiCall from '@/services/apiCall';
+import { getGiftPhoto } from '@/services/giftPhoto';
 import { MAX_PRODUCT_LINK_LENGTH, normalizeProductLink } from '@/services/productLink';
 import { useAppNavigation } from '@/hooks/appNav';
 import { HintGlyph } from '@/hooks/icons';
@@ -32,6 +33,7 @@ const AddGiftPage = () => {
     const [url, setUrl] = useState(editing?.url ?? params?.productUrl ?? '');
     const [priority, setPriority] = useState<GiftPriority | null>(editing?.priority ?? null);
     const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
+    const [currentPhoto, setCurrentPhoto] = useState<string>();
     const [saving, setSaving] = useState(false);
     const [lookingUp, setLookingUp] = useState(false);
     const [lookupNote, setLookupNote] = useState('');
@@ -51,6 +53,16 @@ const AddGiftPage = () => {
         animation.start();
         return () => animation.stop();
     }, [pillX, segmentWidth, selectedIndex]);
+
+    useEffect(() => {
+        setCurrentPhoto(undefined);
+        if (!editing?.has_image) return;
+        const controller = new AbortController();
+        getGiftPhoto(editing.id, controller.signal)
+            .then(uri => { if (!controller.signal.aborted) setCurrentPhoto(uri); })
+            .catch(() => { /* The current photo can still be kept or replaced. */ });
+        return () => controller.abort();
+    }, [editing?.has_image, editing?.id]);
 
     const pickImage = async () => {
         try {
@@ -86,22 +98,22 @@ const AddGiftPage = () => {
             });
             if (controller.signal.aborted) return;
             if (details.amazonBlocked) {
-                setLookupNote('Amazon didn’t share the product details. Open the link in Amazon to check the name and price, then enter them here.');
+                setLookupNote("Amazon didn't share the product details. Open the link in Amazon to check the name and price, then enter them here.");
                 return;
             }
             if (!details.title && !details.price) {
-                setLookupNote('This store didn’t provide details HintDrop could read. You can still enter them by hand.');
+                setLookupNote("This store didn't provide details HintDrop could read. You can still enter them by hand.");
                 return;
             }
             const { title, price: foundPrice } = details;
             if (title) setGiftName(current => current.trim() ? current : title);
             if (foundPrice) setPrice(current => current.trim() ? current : foundPrice);
             setLookupNote(details.price
-                ? 'Review the store’s price and details before saving. Existing entries were kept.'
+                ? "Review the store's price and details before saving. Existing entries were kept."
                 : 'Found a product name, but no clear USD price. You can enter the price yourself.');
         } catch (err) {
             if (!controller.signal.aborted) setLookupNote(err instanceof Error && err.message.startsWith('Too many lookups')
-                ? err.message : 'Couldn’t look up this link. You can still enter the details by hand.');
+                ? err.message : "Couldn't look up this link. You can still enter the details by hand.");
         } finally {
             if (lookupRequest.current === controller) {
                 lookupRequest.current = null;
@@ -121,6 +133,19 @@ const AddGiftPage = () => {
     const finish = () => {
         if (params?.returnToList && listId) navigation.replace('ListDetail', { id: listId });
         else navigation.goBack();
+    };
+
+    const addImageToForm = (body: FormData) => {
+        if (!image) return;
+        if (Platform.OS === 'web' && image.file) {
+            body.append('image', image.file);
+        } else {
+            body.append('image', {
+                uri: image.uri,
+                name: image.fileName || image.uri.split('/').pop() || 'gift-photo',
+                type: image.mimeType || 'application/octet-stream',
+            } as unknown as Blob);
+        }
     };
 
     const submitGift = async () => {
@@ -154,7 +179,13 @@ const AddGiftPage = () => {
         setSaving(true);
         try {
             if (editing) {
-                await apiCall(`gifts/${editing.id}`, { method: 'PATCH', body: giftDetails });
+                let body: FormData | typeof giftDetails = giftDetails;
+                if (image) {
+                    body = new FormData();
+                    body.append('details', JSON.stringify(giftDetails));
+                    addImageToForm(body);
+                }
+                await apiCall(`gifts/${editing.id}`, { method: 'PATCH', body });
                 navigation.goBack();
                 return;
             }
@@ -163,17 +194,7 @@ const AddGiftPage = () => {
             for (const [field, fieldValue] of Object.entries(giftDetails)) {
                 if (fieldValue !== null) body.append(field, String(fieldValue));
             }
-            if (image) {
-                if (Platform.OS === 'web' && image.file) {
-                    body.append('image', image.file);
-                } else {
-                    body.append('image', {
-                        uri: image.uri,
-                        name: image.fileName || image.uri.split('/').pop() || 'gift-photo',
-                        type: image.mimeType || 'application/octet-stream',
-                    } as unknown as Blob);
-                }
-            }
+            addImageToForm(body);
             await apiCall(`lists/${listId}/gifts`, { body, method: 'POST' });
             finish();
         } catch (err) {
@@ -202,6 +223,7 @@ const AddGiftPage = () => {
         </View>
     );
 
+    const photoPreview = image?.uri ?? currentPhoto;
     const placeholderColor = styles.placeholder.color;
     return (
         <SafeAreaView style={styles.safeArea}>
@@ -260,16 +282,17 @@ const AddGiftPage = () => {
                             <TextInput style={[styles.input, styles.multiline]} accessibilityLabel="Notes (optional)" placeholder="Size, color, or anything else"
                                 placeholderTextColor={placeholderColor} multiline value={description} onChangeText={setDescription} editable={!saving} />
                         </View>
-                        {!editing ? <View style={styles.field}>
+                        <View style={styles.field}>
                             <Text style={styles.label}>Photo (optional)</Text>
-                            {image ? <Image source={{ uri: image.uri }} style={styles.preview} resizeMode="contain" accessibilityLabel="Selected gift photo" /> : null}
+                            {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.preview} resizeMode="contain"
+                                accessibilityLabel={image ? 'Selected gift photo' : 'Current gift photo'} /> : null}
                             <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={pickImage}>
-                                <Text style={styles.secondaryButtonText}>{image ? 'Replace photo' : 'Choose photo'}</Text>
+                                <Text style={styles.secondaryButtonText}>{image || editing?.has_image ? 'Change photo' : 'Choose photo'}</Text>
                             </TouchableOpacity>
                             {image ? <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={() => setImage(null)}>
-                                <Text style={styles.secondaryButtonText}>Remove photo</Text>
+                                <Text style={styles.secondaryButtonText}>{editing?.has_image ? 'Keep current photo' : 'Remove selected photo'}</Text>
                             </TouchableOpacity> : null}
-                        </View> : null}
+                        </View>
                         {(!listId && !editing) || error ? <Text style={styles.errorText} accessibilityRole="alert">{error || 'Open a list first to add a gift.'}</Text> : null}
                         <View style={styles.actions}>
                             <TouchableOpacity style={[styles.button, !canSubmit && styles.disabled]} accessibilityRole="button"

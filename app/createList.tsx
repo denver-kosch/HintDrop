@@ -63,7 +63,7 @@ const CreateList = () => {
                         <View style={styles.field}>
                             <Text style={styles.label}>Description (optional)</Text>
                             <TextInput
-                                style={[styles.input, styles.multiline]} placeholder="What’s this list for?" placeholderTextColor={styles.placeholder.color}
+                                style={[styles.input, styles.multiline]} placeholder="What's this list for?" placeholderTextColor={styles.placeholder.color}
                                 accessibilityLabel="Description (optional)" value={description} onChangeText={setDescription} multiline editable={!saving}
                             />
                         </View>

@@ -6,16 +6,15 @@ import { CollectionBack, CollectionButton, formatGiftPrice, PRIORITY_LABELS } fr
 import { useAppNavigation } from '@/hooks/appNav';
 import { HintGlyph } from '@/hooks/icons';
 import apiCall from '@/services/apiCall';
+import { getGiftPhoto } from '@/services/giftPhoto';
 import { useGiftDetailStyles } from '@/styles';
 import type { Gift, GiftReservation, RootStackParamList } from '@/types';
-
-type GiftResponse = Gift & { has_image?: boolean };
 
 const GiftDetailsPage = () => {
     const { id } = useRoute<RouteProp<RootStackParamList, 'GiftDetail'>>().params;
     const navigation = useAppNavigation();
     const styles = useGiftDetailStyles();
-    const [gift, setGift] = useState<GiftResponse | null>(null);
+    const [gift, setGift] = useState<Gift | null>(null);
     const [role, setRole] = useState<string>();
     const [reserving, setReserving] = useState(false);
     const reservationBusy = useRef(false);
@@ -33,25 +32,18 @@ const GiftDetailsPage = () => {
         setLoadError('');
         setGift(null);
         setPhotoUri(undefined);
-        apiCall<{ gift: GiftResponse; role: string }>(`gifts/${id}`, { signal: controller.signal })
+        apiCall<{ gift: Gift; role: string }>(`gifts/${id}`, { signal: controller.signal })
             .then(result => {
                 if (controller.signal.aborted) return;
                 setGift(result.gift);
                 setRole(result.role);
                 if (result.gift.has_image) {
-                    void apiCall<Blob>(`gifts/${id}/photo`, { responseType: 'blob', signal: controller.signal })
-                        .then(photo => {
-                            if (controller.signal.aborted) return;
-                            const reader = new FileReader();
-                            reader.onload = () => {
-                                if (!controller.signal.aborted && typeof reader.result === 'string') setPhotoUri(reader.result);
-                            };
-                            reader.readAsDataURL(photo);
-                        })
+                    void getGiftPhoto(id, controller.signal)
+                        .then(uri => { if (!controller.signal.aborted) setPhotoUri(uri); })
                         .catch(() => { /* Keep gift details available if the photo cannot load. */ });
                 }
             })
-            .catch(() => { if (!controller.signal.aborted) setLoadError('Couldn’t load this gift.'); })
+            .catch(() => { if (!controller.signal.aborted) setLoadError("Couldn't load this gift."); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [id, retry]));
@@ -64,7 +56,7 @@ const GiftDetailsPage = () => {
             await apiCall(`gifts/${id}`, { method: 'DELETE' });
             navigation.goBack();
         } catch (err) {
-            setActionError(err instanceof Error ? err.message : 'Couldn’t delete the gift.');
+            setActionError(err instanceof Error ? err.message : "Couldn't delete the gift");
         } finally {
             setDeleting(false);
         }
@@ -80,7 +72,7 @@ const GiftDetailsPage = () => {
             const { reservation } = await apiCall<{ reservation: GiftReservation }>(`gifts/${id}/${action}`, { method: 'PATCH' });
             setGift(current => current?.id === id ? { ...current, reservation } : current);
         } catch (err) {
-            setActionError(err instanceof Error ? err.message : 'Couldn’t update this reservation. Try again.');
+            setActionError(err instanceof Error ? err.message : "Couldn't update this reservation. Try again");
             setRetry(value => value + 1);
         } finally {
             reservationBusy.current = false;
@@ -95,7 +87,7 @@ const GiftDetailsPage = () => {
         if (!productLink || !/^https?:\/\//i.test(productLink)) return;
         setActionError('');
         try { await Linking.openURL(productLink); }
-        catch { setActionError('Couldn’t open the product link.'); }
+        catch { setActionError("Couldn't open the product link."); }
     };
     const price = formatGiftPrice(gift?.price);
     const priority = gift?.priority ? PRIORITY_LABELS[gift.priority] : undefined;

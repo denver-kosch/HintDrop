@@ -25,7 +25,7 @@ export const getUsernameMessage = (status: FieldStatus, minLength = USERNAME_MIN
         case "invalidCharacters": return "Use only letters, numbers, and underscores.";
         case "taken": return "That username is already taken.";
         case "checking": return "Checking username availability…";
-        case "unavailable": return "Couldn’t check username availability. Try changing the username or try again later.";
+        case "unavailable": return "Couldn't check username availability. Try changing the username or try again later.";
     }
 };
 

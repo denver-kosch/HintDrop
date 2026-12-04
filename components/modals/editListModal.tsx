@@ -38,7 +38,7 @@ const EditListModal = ({ list, onClose, onSaved }: EditListModalProps) => {
             });
             onSaved(changes);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Couldn’t save your changes. Try again.');
+            setError(err instanceof Error ? err.message : "Couldn't save your changes. Try again.");
         } finally {
             submitting.current = false;
             setSaving(false);
@@ -57,14 +57,14 @@ const EditListModal = ({ list, onClose, onSaved }: EditListModalProps) => {
             <View style={styles.dialogField}>
                 <Text style={styles.label}>Description (optional)</Text>
                 <TextInput
-                    style={[styles.input, styles.multiline]} placeholder="What’s this list for?" placeholderTextColor={styles.placeholder.color}
+                    style={[styles.input, styles.multiline]} placeholder="What's this list for?" placeholderTextColor={styles.placeholder.color}
                     accessibilityLabel="Description (optional)" value={description} onChangeText={setDescription} multiline editable={!saving}
                 />
             </View>
             <View style={styles.dialogPrivacy}>
                 <View style={styles.privacyText}>
                     <Text style={styles.label}>Allow new shares</Text>
-                    <Text style={styles.hint}>Changing this won’t remove anyone who already has access.</Text>
+                    <Text style={styles.hint}>Changing this won't remove anyone who already has access.</Text>
                 </View>
                 <Switch
                     accessibilityLabel="Allow new shares" value={shareable} onValueChange={setShareable} disabled={saving}

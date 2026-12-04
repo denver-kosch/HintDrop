@@ -11,7 +11,7 @@ Install dependencies with `pnpm install`. Use `.env.example` for the Expo API se
 - `app/`: Screens. `app/_layout.tsx` defines the navigators and routes.
 - `components/`: Reusable controls and dialogs. Screen-specific pieces can stay in the screen.
 - `styles.tsx`: Theme, colors, and styles. Screens call the matching `use…Styles` hook.
-- `services/apiCall.ts`: The app’s backend requests. `types.tsx` holds shared types.
+- `services/apiCall.ts`: The app's backend requests. `types.tsx` holds shared types.
 - `backend/api/`: Express handlers. `backend/models.js` defines the Sequelize models, and `backend/migrations/` contains database repairs.
 
 For a quick type check, run `pnpm exec tsc --noEmit`.

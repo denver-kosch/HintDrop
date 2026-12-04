@@ -39,7 +39,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                 }
             })
             .catch(() => {
-                if (!controller.signal.aborted) setMembersError('Couldn’t load who has access.');
+                if (!controller.signal.aborted) setMembersError("Couldn't load who has access.");
             });
         return () => controller.abort();
     }, [list.id, membersRefresh]);
@@ -52,7 +52,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                 const { users } = await apiCall<{ users: Recipient[] }>('users/find', { body: { query }, signal: controller.signal });
                 if (!controller.signal.aborted) setResult({ query, users });
             } catch {
-                if (!controller.signal.aborted) setResult({ query, users: [], error: 'Couldn’t search for users. Try again.' });
+                if (!controller.signal.aborted) setResult({ query, users: [], error: "Couldn't search for users. Try again." });
             }
         }, 300);
         return () => { clearTimeout(timer); controller.abort(); };
@@ -74,7 +74,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
             setMembersError('');
             setMembersRefresh(value => value + 1);
         } catch (err) {
-            setError(err instanceof Error ? err.message : 'Couldn’t share this list. Try again.');
+            setError(err instanceof Error ? err.message : "Couldn't share this list. Try again.");
         } finally {
             submitting.current = false;
             setSharing(false);
@@ -92,7 +92,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
             setRemovedName(removeTarget.username);
             setRemoveTarget(undefined);
         } catch (err) {
-            setRemoveError(err instanceof Error ? err.message : 'Couldn’t remove access. Try again.');
+            setRemoveError(err instanceof Error ? err.message : "Couldn't remove access. Try again.");
         } finally {
             submitting.current = false;
             setRemoving(false);
@@ -131,7 +131,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
             <>
                 <View style={styles.recipientInfo}>
                     <Text style={styles.label}>Remove access for @{removeTarget.username}?</Text>
-                    <Text style={styles.hint}>They’ll no longer be able to open this list or its gifts.</Text>
+                    <Text style={styles.hint}>They'll no longer be able to open this list or its gifts.</Text>
                 </View>
                 {removeError ? <Text accessibilityRole="alert" style={styles.errorText}>{removeError}</Text> : null}
                 <View style={styles.actions}>
@@ -165,7 +165,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                     <ActivityIndicator color={styles.recipientAccent.color} />
                     <Text style={styles.hint}>Loading access…</Text>
                 </View>
-            ) : members.length === 0 ? <Text style={styles.hint}>This list hasn’t been shared with anyone.</Text> : (
+            ) : members.length === 0 ? <Text style={styles.hint}>This list hasn't been shared with anyone.</Text> : (
                 members.map(member => (
                     <View key={member.id} style={styles.recipientRow}>
                         {avatar(member)}
@@ -255,7 +255,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                         {avatar(selected)}
                         <Text style={styles.recipientUsername}>@{selected.username}</Text>
                     </View>
-                    <Text style={styles.hint}>They’ll be able to view this list.</Text>
+                    <Text style={styles.hint}>They'll be able to view this list.</Text>
                 </View>
                 <TouchableOpacity accessibilityRole="button" disabled={sharing}
                     accessibilityState={{ disabled: sharing }} style={[styles.secondaryButton, sharing && styles.disabled]}

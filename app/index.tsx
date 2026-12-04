@@ -150,7 +150,7 @@ export default function HomePage() {
         if (!current) return <ActivityIndicator accessibilityLabel="Loading Home" color={styles.accent.color} />;
         if (current.error) return (
             <View style={styles.card}>
-                <Text accessibilityRole="alert" style={styles.errorText}>Couldn’t load your lists.</Text>
+                <Text accessibilityRole="alert" style={styles.errorText}>Couldn't load your lists.</Text>
                 <CollectionButton label="Try again" styles={styles} onPress={() => { setResult(undefined); setRetry(value => value + 1); }} />
             </View>
         );
@@ -161,8 +161,6 @@ export default function HomePage() {
                     onContinue={continueWithLink} onCancel={() => setCapturing(false)} /> : (
                     <CollectionButton label="Paste a product link" styles={styles} onPress={() => setCapturing(true)} />
                 )}
-                {renderRecentList()}
-                {renderPinnedLists()}
             </>
         );
     };
@@ -177,6 +175,12 @@ export default function HomePage() {
                     </View>
 
                     {renderContent()}
+                    {token ? (
+                        <CollectionRow title="Your reservations" subtitle="See the gifts you've reserved."
+                            styles={styles} onPress={() => navigation.navigate('Reservations')} />
+                    ) : null}
+                    {renderRecentList()}
+                    {renderPinnedLists()}
                 </ScrollView>
             </KeyboardAvoidingView>
             {token && choosing && destination && giftLists.length > 1 ? (

@@ -14,6 +14,7 @@ import LoginPage from './login';
 import CreateList from './createList';
 import ListDetailsPage from './listDetails';
 import GiftDetailsPage from './giftDetails';
+import ReservationsPage from './reservations';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { HomeIcon, ListIcon, ProfileIcon } from '@/hooks/icons';
@@ -69,6 +70,7 @@ const Screens = [
 	{ name: 'CreateList', component: CreateList, options: { headerShown: false } },
 	{ name: 'ListDetail', component: ListDetailsPage, options: { headerShown: false } },
 	{ name: 'GiftDetail', component: GiftDetailsPage, options: { headerShown: false } },
+	{ name: 'Reservations', component: ReservationsPage, options: { headerShown: false } },
 	{ name: 'AddGift', component: AddGiftPage, options: { headerShown: false } },
 	{ name: '+not-found', component: NotFoundScreen },
 ];
