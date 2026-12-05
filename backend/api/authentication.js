@@ -2,7 +2,7 @@ import { User } from '../models.js';
 import { ApiError } from '../functions.js';
 import jwt from 'jsonwebtoken';
 import { SECRET, USE_SUPABASE_AUTH } from '../config.js';
-import { getSupabaseUser } from './supabaseAuth.js';
+import { getSupabaseUser, suspendedAccountError } from './supabaseAuth.js';
 import { hash, compare } from 'bcrypt';
 
 
@@ -57,8 +57,9 @@ export const requireAuth = async (req, res, next) => {
 		
 		if (USE_SUPABASE_AUTH) {
 			const account = await getSupabaseUser(req);
-			const profile = await User.findOne({ where: { auth_user_id: account.id }, attributes: ['id'] });
+			const profile = await User.findOne({ where: { auth_user_id: account.id }, attributes: ['id', 'suspended_at'] });
 			if (!profile) throw new ApiError(403, 'Choose a HintDrop username first');
+            if (profile.suspended_at) throw suspendedAccountError();
 			req.user = { id: profile.id };
 			return next();
 		}

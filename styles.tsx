@@ -282,6 +282,60 @@ const createNotFoundStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) 
 	})
 };
 
+const createAdminStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
+	const base = createBaseStyles(colorScheme, insets);
+	const theme = getTheme(colorScheme);
+	const button = { ...base.secondaryButton, alignSelf: 'flex-start', minHeight: 44,
+		backgroundColor: theme.inputBackground, paddingVertical: SPACING.sm } satisfies ViewStyle;
+	return StyleSheet.create({
+		safeArea: base.safeArea,
+		scroll: base.screen,
+		content: { ...base.scrollContent, alignItems: 'center', justifyContent: 'flex-start' },
+		body: { width: '100%', maxWidth: 1100, gap: SPACING.lg } satisfies ViewStyle,
+		heading: { flexBasis: 260, flexGrow: 1, minWidth: 0 } satisfies ViewStyle,
+		headerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+		sectionRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.lg },
+		directory: { flex: 1, minWidth: 0 } satisfies ViewStyle,
+		sidebar: { width: '42%', minWidth: 0 } satisfies ViewStyle,
+		card: { ...base.card, padding: SPACING.lg, gap: SPACING.md, shadowOpacity: 0, elevation: 0 },
+		title: { ...base.text, fontSize: 22, fontWeight: '700' },
+		text: base.text,
+		strong: { ...base.text, fontWeight: '700' },
+		muted: { ...base.mutedText, fontSize: 14, lineHeight: 20 },
+		error: { ...base.text, color: theme.dangerInk },
+		notice: { ...base.text, color: theme.isDark ? COLORS.aqua : COLORS.accentInk },
+		input: { ...base.input, flexShrink: 1 },
+		searchInput: { flex: 1, minWidth: 110, width: 'auto' },
+		controls: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, alignItems: 'center' },
+		button,
+		buttonText: { ...base.secondaryButtonText, fontSize: 14 },
+		primary: { ...button, backgroundColor: COLORS.actionBlue, borderColor: COLORS.actionBlue },
+		primaryText: { ...base.buttonText, fontSize: 14 },
+		active: { backgroundColor: theme.blueTile, borderColor: theme.blueBorder },
+		activeText: { color: theme.isDark ? COLORS.aqua : COLORS.accentInk },
+		disabled: { opacity: 0.55 },
+		row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center',
+			gap: SPACING.sm, borderTopWidth: 1, borderColor: theme.border, paddingVertical: SPACING.sm },
+		rowCopy: { flex: 1, minWidth: 0, gap: SPACING.xs },
+		badge: { ...base.text, alignSelf: 'flex-start', borderRadius: RADIUS.round, backgroundColor: theme.blueTile,
+			color: theme.isDark ? COLORS.aqua : COLORS.accentInk, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs,
+			fontSize: 12, fontWeight: '700' },
+		countButton: { flexDirection: 'row', gap: SPACING.sm },
+		requestCount: { minWidth: 20, height: 20, borderRadius: RADIUS.round, paddingHorizontal: SPACING.xs,
+			alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.actionBlue },
+		requestCountText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+		suspendedBadge: { backgroundColor: theme.isDark ? '#3C2C20' : '#FFF1D6', color: theme.isDark ? '#FFD89A' : '#694500' },
+		metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+		metric: { flexGrow: 1, flexBasis: '45%', borderRadius: RADIUS.sm, backgroundColor: theme.blueTile, padding: SPACING.sm },
+		dangerPanel: { backgroundColor: theme.isDark ? '#341F2A' : '#FFF3F5', borderRadius: RADIUS.md,
+			borderWidth: 1, borderColor: theme.isDark ? '#714053' : '#E6B4C2', padding: SPACING.md, gap: SPACING.sm },
+		dangerText: { ...base.text, color: theme.isDark ? '#FFBBD0' : '#861B3D', fontSize: 14, lineHeight: 20 },
+		dangerButton: { ...button, backgroundColor: '#A51D40', borderColor: '#A51D40' },
+		dangerDisabled: { backgroundColor: theme.inputBackground, borderColor: theme.border },
+		dangerDisabledText: { ...base.mutedText, fontSize: 14, fontWeight: '700' },
+	});
+};
+
 const createLoginStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => {
 	const base = createBaseStyles(colorScheme, insets);
 
@@ -368,6 +422,7 @@ const createCollectionStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets
 		muted: { ...base.mutedText, fontSize: 14, lineHeight: 20 },
 		text: base.text,
 		card: { ...base.card, padding: SPACING.lg, gap: SPACING.sm, elevation: 2, shadowOpacity: 0.05 },
+		purchasedCard: { backgroundColor: theme.isDark ? '#20382D' : '#E1F5EB' },
 		tappableCard: { ...base.card, minHeight: 64, padding: SPACING.lg, marginBottom: SPACING.sm, gap: SPACING.md, flexDirection: 'row', alignItems: 'center', elevation: 2, shadowOpacity: 0.05 },
 		cardContent: { flex: 1, minWidth: 0, gap: SPACING.xs },
 		cardTitle: { ...base.text, fontWeight: '700', fontSize: 17 },
@@ -663,6 +718,7 @@ const useThemedStyles = <T,>( createStyles: (colorScheme: ColorSchemeName, inset
 export const useScreenHeadingStyles = () => useThemedStyles(createScreenHeadingStyles);
 export const useNotFoundStyles = () => useThemedStyles(createNotFoundStyles);
 export const useHomeStyles = () => useThemedStyles(createHomeStyles);
+export const useAdminStyles = () => useThemedStyles(createAdminStyles);
 export const useLoginStyles = () => useThemedStyles(createLoginStyles);
 export const useProfileStyles = () => useThemedStyles(createProfileStyles);
 export const useListStyles = () => useThemedStyles(createListStyles);

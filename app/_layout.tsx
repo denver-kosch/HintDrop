@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, Platform } from 'react-native';
 import { Provider, useSelector } from 'react-redux';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor, RootState } from '@/store';
 import { StatusBar } from "expo-status-bar";
-import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import HomePage from "./index";
 import NotFoundScreen from './+not-found';
@@ -22,10 +23,17 @@ import { HomeIcon, ListIcon, ProfileIcon } from '@/hooks/icons';
 import { COLORS } from '../styles';
 import AddGiftPage from './addGiftToList';
 import SupabaseSessionGate from '@/components/supabaseSessionGate';
+import PendingInviteProvider, { usePendingInvite } from '@/components/pendingInvite';
+import { isAdminPath } from '@/services/adminPath';
+import { isInvitePath } from '@/services/inviteLinks';
+import AdminDashboard from './adminDashboard';
+import JoinListPage from './joinList';
+import type { RootStackParamList } from '@/types';
 
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 const TabNavigator = () => {
 	const colorScheme = useColorScheme() ?? 'dark';
@@ -70,6 +78,8 @@ const Screens = [
 	{ name: 'Main', component: TabNavigator, options: { headerShown: false } },
 	{ name: 'GettingStarted', component: GettingStartedPage, options: { headerShown: false } },
 	{ name: 'GuideLogin', component: LoginPage, options: { headerShown: false } },
+	{ name: 'AdminDashboard', component: AdminDashboard, options: { headerShown: false } },
+	{ name: 'JoinList', component: JoinListPage, options: { headerShown: false } },
 	// { name: 'List', component: ListsPage, options: { headerShown: false } },
 	{ name: 'CreateList', component: CreateList, options: { headerShown: false } },
 	{ name: 'ListDetail', component: ListDetailsPage, options: { headerShown: false } },
@@ -80,21 +90,39 @@ const Screens = [
 ];
 
 
-export default function RootLayout() {
+const AppNavigation = () => {
 	const colorScheme = useColorScheme() ?? 'dark';
+	const { token: invite } = usePendingInvite();
+	const openedAdminPage = Platform.OS === 'web' && typeof window !== 'undefined'
+	    && isAdminPath(window.location.pathname);
+	const openedInvitePage = typeof window !== 'undefined' && isInvitePath(window.location?.pathname ?? '');
 
+	useEffect(() => {
+	    if (!openedAdminPage && invite && navigationRef.isReady() && navigationRef.getCurrentRoute()?.name !== 'JoinList') {
+	        navigationRef.navigate('JoinList');
+	    }
+	}, [invite, openedAdminPage]);
+
+	return (
+	    <NavigationContainer ref={navigationRef} theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+	        <Stack.Navigator initialRouteName={openedAdminPage ? 'AdminDashboard' : invite || openedInvitePage ? 'JoinList' : 'Main'}>
+	            {Screens.map(({ name, component, options }) => (<Stack.Screen key={name} name={name} component={component} options={options} />))}
+	        </Stack.Navigator>
+	        <StatusBar style="auto" />
+	    </NavigationContainer>
+	);
+};
+
+export default function RootLayout() {
 	return (
 		<Provider store={store}>
 			<PersistGate loading={<ActivityIndicator/>} persistor={persistor}>
 				<SafeAreaProvider>
-					<SupabaseSessionGate>
-						<NavigationContainer theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-							<Stack.Navigator initialRouteName='Main'>
-								{Screens.map(({ name, component, options }) => (<Stack.Screen key={name} name={name} component={component} options={options} />))}
-							</Stack.Navigator>
-							<StatusBar style="auto" />
-						</NavigationContainer>
-					</SupabaseSessionGate>
+					<PendingInviteProvider>
+						<SupabaseSessionGate>
+							<AppNavigation />
+						</SupabaseSessionGate>
+					</PendingInviteProvider>
 				</SafeAreaProvider>
 			</PersistGate>
 		</Provider>

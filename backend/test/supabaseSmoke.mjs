@@ -83,22 +83,50 @@ try {
 
     const owner = await createAccount('owner');
     const shopper = await createAccount('shopper');
+    const otherShopper = await createAccount('other');
     const { token } = await api('POST', '/auth/login', 200, { body: { email: owner.email, password } });
     owner.token = token;
     ({ listId } = await api('POST', '/lists', 201, { token, body: { name: 'Smoke test ' + suffix, is_shareable: true } }));
     await api('GET', '/lists/' + listId, 404, shopper);
+
+    const inviteRoot = '/lists/' + listId + '/invites';
+    await api('POST', inviteRoot, 404, shopper);
+    const { invite, token: inviteToken } = await api('POST', inviteRoot, 201, owner);
+    const active = await api('GET', inviteRoot, 200, owner);
+    assert.equal(active.invites[0].id, invite.id);
+    assert.ok(!JSON.stringify(active).includes(inviteToken));
+    await api('POST', '/invites/accept', 401, { body: { token: inviteToken } });
+    await api('POST', '/invites/accept', 409, { ...owner, body: { token: inviteToken } });
+    assert.equal((await api('POST', '/invites/accept', 200, { ...shopper, body: { token: inviteToken } })).listId, listId);
+    await api('GET', '/lists/' + listId, 200, shopper);
+    await api('POST', '/invites/accept', 404, { ...otherShopper, body: { token: inviteToken } });
+    const { invite: revoke, token: revokedToken } = await api('POST', inviteRoot, 201, owner);
+    await api('DELETE', inviteRoot + '/' + revoke.id, 200, owner);
+    await api('POST', '/invites/accept', 404, { ...otherShopper, body: { token: revokedToken } });
+
     const { giftId } = await api('POST', '/lists/' + listId + '/gifts', 201, {
         token, body: { name: 'Test gift', price: 12.50, quantity: 1 },
     });
     assert.ok(giftId > 0);
-    await api('POST', '/lists/' + listId + '/share', 201, { token, body: { username: shopper.username, role: 'viewer' } });
-    await api('PATCH', '/gifts/' + giftId + '/reserve', 200, shopper);
+    await api('POST', '/lists/' + listId + '/share', 201, { token, body: { username: otherShopper.username, role: 'editor' } });
+    const giftPath = '/gifts/' + giftId;
+    await api('PATCH', giftPath + '/purchase', 409, { token: shopper.token, body: { purchased: true } });
+    await api('PATCH', giftPath + '/reserve', 200, shopper);
+    await api('PATCH', giftPath + '/purchase', 403, { token: owner.token, body: { purchased: true } });
+    await api('PATCH', giftPath + '/purchase', 409, { token: otherShopper.token, body: { purchased: true } });
+    assert.equal((await api('PATCH', giftPath + '/purchase', 200, { token: shopper.token, body: { purchased: true } })).purchased, true);
+    assert.equal((await api('GET', giftPath, 200, shopper)).gift.purchased, true);
+    assert.equal((await api('GET', giftPath, 200, otherShopper)).gift.reservation, 'taken');
+    assert.equal((await api('GET', giftPath, 200, otherShopper)).gift.purchased, undefined);
+    assert.equal((await api('GET', '/lists/' + listId, 200, owner)).gifts[0].purchased, undefined);
 
     const { gifts } = await api('GET', '/gifts/reservations', 200, shopper);
     assert.deepEqual(gifts.map(gift => gift.id), [giftId]);
+    assert.equal(gifts[0].purchased, true);
     const { gift } = await api('GET', '/gifts/' + giftId, 200, owner);
     assert.equal(gift.reservation, undefined);
     assert.equal(gift.reserved_by_user_id, undefined);
+    assert.equal(gift.purchased, undefined);
 
     const { members } = await api('GET', '/lists/' + listId + '/members', 200, owner);
     const membership = members.find(member => member.username === shopper.username);
@@ -106,7 +134,9 @@ try {
     await api('DELETE', '/lists/' + listId + '/members/' + membership.id, 200, owner);
     await api('GET', '/gifts/' + giftId, 404, shopper);
     assert.deepEqual((await api('GET', '/gifts/reservations', 200, shopper)).gifts, []);
-    console.log('Passed: login, generated gift IDs, sharing, private reservations, and access revocation.');
+    await api('PATCH', giftPath + '/purchase', 403, { token: shopper.token, body: { purchased: false } });
+    assert.equal((await api('PATCH', giftPath + '/reserve', 200, otherShopper)).purchased, false);
+    console.log('Passed: login, generated gift IDs, sharing, private reservations and purchases, and access revocation.');
 } finally {
     try {
         if (listId != null) await api('DELETE', '/lists/' + listId, 200, accounts[0]);

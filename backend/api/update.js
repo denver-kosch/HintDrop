@@ -2,7 +2,6 @@ import bcrypt from "bcrypt";
 import { sequelize, User, List, Gift, UserList } from "../models.js";
 import { ApiError } from "../functions.js";
 import sharp from "sharp";
-import { fileURLToPath } from "node:url";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { giftPhotoDirectory, giftPhotoPath, profilePhotoDirectory, profilePhotoPath } from "../giftPhotos.js";
 import { Op } from "sequelize";
@@ -212,20 +211,21 @@ export const updateProfilePic = async (req) => {
 	const id = req.user.id;
 
 	try {
-		const user = await User.findByPk(id);
-		if (!user) throw new ApiError(404, "User not found");
-
 		if (!req.file?.buffer) throw new ApiError(400, "No image provided");
 		const imageBuffer = req.file.buffer;
-		
-		await mkdir(profilePhotoDirectory, { recursive: true });
-		const imagePath = fileURLToPath(profilePhotoPath(id));
-		await sharp(imageBuffer).trim().resize(200, 200).composite([{input: Buffer.from(`<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="100" fill="white"/></svg>`), blend: 'dest-in'}]).png().toFile(imagePath);
+		const photo = await sharp(imageBuffer).trim().resize(200, 200).composite([{input: Buffer.from(`<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="100" fill="white"/></svg>`), blend: 'dest-in'}]).png().toBuffer();
+		await sequelize.transaction(async transaction => {
+			// Account deletion locks this row before queuing the photo for removal.
+			const user = await User.findByPk(id, { transaction, lock: true });
+			if (!user) throw new ApiError(404, "User not found");
 
-		if (!user.has_pfp) user.has_pfp = true;
-		user.has_pfp++;
+			await mkdir(profilePhotoDirectory, { recursive: true });
+			await writeFile(profilePhotoPath(id), photo);
 
-		await user.save();
+			user.has_pfp = true;
+			user.pfp_version++;
+			await user.save({ transaction });
+		});
 		return { status: 200 };
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
@@ -252,26 +252,51 @@ export const updateUserPassword = async (req) => {
 	}
 };
 
-const setReservation = async (req, reserve) => {
+const withReservationAccess = (req, action) => {
 	const { giftId } = req.params;
 	const { id } = req.user;
+	if (!/^\d+$/.test(giftId)) throw new ApiError(404, "Gift not found");
+
 	return sequelize.transaction(async transaction => {
-		const gift = await Gift.findByPk(giftId, { attributes: ["id", "list_id"], transaction });
-		if (!gift) throw new ApiError(404, "Gift not found");
+		const record = await Gift.findByPk(giftId, { attributes: ["list_id"], transaction });
+		if (!record) throw new ApiError(404, "Gift not found");
+		// Revocation locks the membership before updating gifts, too.
 		const access = await UserList.findOne({
-			where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null },
+			where: { list_id: record.list_id, user_id: id, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null },
 			attributes: ["id"], transaction, lock: true,
 		});
 		if (!access) throw new ApiError(403, "Not permitted to reserve gifts on this list");
 
-		const where = reserve
-			? { id: giftId, [Op.or]: [{ reserved_by_user_id: null }, { reserved_by_user_id: id }] }
-			: { id: giftId, reserved_by_user_id: id };
-		const [updated] = await Gift.update({ reserved_by_user_id: reserve ? id : null }, { where, transaction, silent: true });
-		if (!updated) throw new ApiError(409, reserve ? "Someone else already reserved this gift." : "This gift is no longer reserved by you.");
-		return { status: 200, content: { reservation: reserve ? "mine" : "available" } };
+		const gift = await Gift.findByPk(giftId, {
+			attributes: ["id", "reserved_by_user_id", "purchased"], transaction, lock: true,
+		});
+		if (!gift) throw new ApiError(404, "Gift not found");
+		const mine = gift.reserved_by_user_id != null && Number(gift.reserved_by_user_id) === Number(id);
+		return action(gift, mine, transaction);
 	});
 };
 
+const setReservation = (req, reserve) => withReservationAccess(req, async (gift, mine, transaction) => {
+	if (reserve && mine) return { status: 200, content: { reservation: "mine", purchased: gift.purchased } };
+	if (reserve && gift.reserved_by_user_id != null) throw new ApiError(409, "Someone else already reserved this gift.");
+	if (!reserve && !mine) throw new ApiError(409, "This gift is no longer reserved by you.");
+
+	await Gift.update({ reserved_by_user_id: reserve ? req.user.id : null, purchased: false }, {
+		where: { id: gift.id }, transaction, silent: true,
+	});
+	return { status: 200, content: reserve ? { reservation: "mine", purchased: false } : { reservation: "available" } };
+});
+
 export const reserveGift = req => setReservation(req, true);
 export const unreserveGift = req => setReservation(req, false);
+
+export const setGiftPurchased = async (req, res) => {
+	const purchased = req.body?.purchased;
+	if (typeof purchased !== "boolean") throw new ApiError(400, "Choose whether the gift was purchased");
+	res.set("Cache-Control", "private, no-store");
+	return withReservationAccess(req, async (gift, mine, transaction) => {
+		if (!mine) throw new ApiError(409, "Only the person who reserved this gift can mark it purchased.");
+		await Gift.update({ purchased }, { where: { id: gift.id }, transaction, silent: true });
+		return { status: 200, content: { purchased } };
+	});
+};

@@ -3,14 +3,15 @@ import { ActivityIndicator, Alert, AppState, Platform, ScrollView, Text, TextInp
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
 import ScreenHeading from '@/components/screenHeading';
-import apiCall from '@/services/apiCall';
+import { clearAdminPath } from '@/services/adminPath';
+import apiCall, { onAccountSuspended } from '@/services/apiCall';
 import { applyProfile, logout, setAuthToken } from '@/services/storeFuncs';
 import { supabase } from '@/services/supabaseClient';
 import { finishGoogleOnWeb } from '@/services/googleSignIn';
 import { useLoginStyles } from '@/styles';
 import type { UserProfile } from '@/types';
 
-type ProfileState = { accountId: string; profile?: UserProfile | null; error?: string };
+type ProfileState = { accountId: string; profile?: UserProfile | null; error?: string; suspended?: boolean };
 
 const profileRequest = (session: Session, signal: AbortSignal, username?: string) =>
     apiCall<{ profile: UserProfile | null }>('auth/profile', {
@@ -37,6 +38,13 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
     const saveRequest = useRef<AbortController | undefined>(undefined);
     const [saveError, setSaveError] = useState('');
     const accountId = session?.user.id;
+
+    useEffect(() => onAccountSuspended(token => {
+        const latest = latestSession.current;
+        if (!latest || latest.access_token !== token) return;
+        logout();
+        setEntry({ accountId: latest.user.id, suspended: true, error: 'Your lists and gifts have been kept.' });
+    }), []);
     const [finishingGoogle, setFinishingGoogle] = useState(false);
     const [googleError, setGoogleError] = useState('');
 
@@ -84,11 +92,14 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
             if (profile) {
                 applyProfile(profile);
                 setAuthToken(latestSession.current.access_token);
-            }
+            } else if (Platform.OS === 'web') clearAdminPath();
             setEntry({ accountId, profile });
         }).catch(error => {
             if (!controller.signal.aborted && latestSession.current?.user.id === accountId) {
-                setEntry({ accountId, error: error instanceof Error ? error.message : 'Could not load your profile.' });
+                const suspended = error instanceof Error && 'code' in error && error.code === 'ACCOUNT_SUSPENDED';
+                if (suspended && Platform.OS === 'web') clearAdminPath();
+                setEntry({ accountId, suspended, error: suspended ? 'Your lists and gifts have been kept.'
+                    : error instanceof Error ? error.message : 'Could not load your profile.' });
             }
         });
         return () => {
@@ -154,14 +165,14 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
                         </>
                     ) : finishingGoogle || !current ? <ActivityIndicator accessibilityLabel="Checking your sign-in" /> : (
                         <>
-                            <ScreenHeading title={current.error ? 'Could not load your profile' : 'Choose a username'} glyph="user"
+                            <ScreenHeading title={current.suspended ? 'Account suspended' : current.error ? 'Could not load your profile' : 'Choose a username'} glyph="user"
                                 subtitle={current.error ? undefined : "This is the name friends search for when they share a list with you."} />
                             <View style={styles.form}>
                                 {current.error ? (
                                     <>
                                         <Text accessibilityRole="alert" style={styles.errorText}>{current.error}</Text>
                                         <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => setRetry(value => value + 1)}>
-                                            <Text style={styles.buttonText}>Try again</Text>
+                                            <Text style={styles.buttonText}>{current.suspended ? 'Check again' : 'Try again'}</Text>
                                         </TouchableOpacity>
                                     </>
                                 ) : (

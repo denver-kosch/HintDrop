@@ -1,4 +1,7 @@
+import PasswordReset from '@/components/passwordReset';
+import EmailSignup from '@/components/emailSignup';
 import ScreenHeading from '@/components/screenHeading';
+import { usePendingInvite } from '@/components/pendingInvite';
 import { useState, useCallback } from 'react';
 import apiCall from '@/services/apiCall';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, ScrollView, Platform, Alert, Image, ActivityIndicator, useColorScheme } from 'react-native';
@@ -15,8 +18,14 @@ import EmailStatusIndicator from '@/components/emailStatusIndicator';
 import { supabase } from '@/services/supabaseClient';
 import { isExpoGo, signInWithGoogle } from '@/services/googleSignIn';
 
-const LoginContents = ({ styles, onSignedIn }: LoginPageProps) => {
-    const [email, setEmail] = useState('');
+type LoginContentsProps = LoginPageProps & {
+    initialEmail: string;
+    passwordReset: boolean;
+    onForgotPassword: (email: string) => void;
+};
+
+const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForgotPassword }: LoginContentsProps) => {
+    const [email, setEmail] = useState(initialEmail);
     const [password, setPassword] = useState('');
 
     const colorScheme = useColorScheme();
@@ -69,6 +78,7 @@ const LoginContents = ({ styles, onSignedIn }: LoginPageProps) => {
 
     return (
         <View style={styles.form}>
+            {passwordReset ? <Text accessibilityLiveRegion="polite" style={styles.text}>Password updated. Log in with your new password.</Text> : null}
             <View style={styles.field}>
                 <Text style={styles.text}>Email:</Text>
                 <TextInput
@@ -93,6 +103,12 @@ const LoginContents = ({ styles, onSignedIn }: LoginPageProps) => {
             <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={handleSubmit} disabled={googleBusy || emailBusy}>
                 <Text style={styles.buttonText}>Login</Text>
             </TouchableOpacity>
+            {supabase ? (
+                <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton}
+                    onPress={() => onForgotPassword(email)} disabled={googleBusy || emailBusy}>
+                    <Text style={styles.secondaryButtonText}>Forgot password?</Text>
+                </TouchableOpacity>
+            ) : null}
             {supabase || isExpoGo ? (
                 <>
                     <View style={styles.socialButtons}>
@@ -196,8 +212,12 @@ const LoginPage = () => {
     const styles = useLoginStyles();
     const navigation = useAppNavigation();
     const [isLogin, setIsLogin] = useState(true);
+    const [resettingPassword, setResettingPassword] = useState(false);
+    const [loginEmail, setLoginEmail] = useState('');
+    const [passwordReset, setPasswordReset] = useState(false);
 
     const fromGuide = useRoute().name === 'GuideLogin';
+    const { token: invite } = usePendingInvite();
 
     useFocusEffect(useCallback(() => {
         if (token && !fromGuide) navigation.navigate("Main", { screen: "Home" });
@@ -208,7 +228,26 @@ const LoginPage = () => {
         else navigation.navigate("Main", { screen: "Home" });
     };
 
-    const switchPage = () => setIsLogin(!isLogin);
+    const switchPage = () => {
+        setPasswordReset(false);
+        setIsLogin(!isLogin);
+    };
+
+    const openPasswordReset = (email: string) => {
+        setLoginEmail(email);
+        setPasswordReset(false);
+        setResettingPassword(true);
+    };
+
+    const backFromPasswordReset = (email: string, reset = false) => {
+        setLoginEmail(email);
+        setPasswordReset(reset);
+        setResettingPassword(false);
+    };
+
+    const title = resettingPassword ? 'Reset your password' : isLogin ? 'Welcome back' : 'Create an account';
+    const subtitle = resettingPassword ? "We'll use an email code to verify it's you."
+        : isLogin ? 'Log in to pick up where you left off.' : "Save gift ideas and share them when you're ready.";
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -218,18 +257,20 @@ const LoginPage = () => {
             >
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.authStack}>
-                        <ScreenHeading title={isLogin ? 'Welcome back' : 'Create an account'} glyph="drop"
-                            subtitle={isLogin ? 'Log in to pick up where you left off.' : "Save gift ideas and share them when you're ready."} />
-                        {isLogin ? <LoginContents styles={styles} onSignedIn={onSignedIn} />
+                        <ScreenHeading title={title} glyph="drop" subtitle={subtitle} />
+                        {resettingPassword ? <PasswordReset initialEmail={loginEmail} backToLogin={backFromPasswordReset} />
+                            : isLogin ? <LoginContents styles={styles} onSignedIn={onSignedIn} initialEmail={loginEmail}
+                                passwordReset={passwordReset} onForgotPassword={openPasswordReset} />
+                            : supabase ? <EmailSignup backToLogin={switchPage} />
                             : <RegisterContents styles={styles} onSignedIn={onSignedIn} setIsLogin={setIsLogin} />}
-                        {supabase ? <Text style={styles.text}>Use Google or a confirmed HintDrop Dev email account.</Text> : (
+                        {!resettingPassword && (isLogin || !supabase) ? (
                             <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={switchPage}>
                                 <Text style={styles.secondaryButtonText}>{isLogin ? 'Create an account' : 'Back to log in'}</Text>
                             </TouchableOpacity>
-                        )}
+                        ) : null}
                         {fromGuide ? (
                             <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => navigation.goBack()}>
-                                <Text style={styles.secondaryButtonText}>Back to the guide</Text>
+                                <Text style={styles.secondaryButtonText}>{invite ? 'Back to invite' : 'Back to the guide'}</Text>
                             </TouchableOpacity>
                         ) : null}
                     </View>

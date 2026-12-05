@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddGiftStyles } from '@/styles';
 import type { GiftPriority, RootStackParamList } from '@/types';
 import apiCall from '@/services/apiCall';
+import { appendImageToForm } from '@/services/appendImageToForm';
 import { getGiftPhoto } from '@/services/giftPhoto';
 import { MAX_PRODUCT_LINK_LENGTH, normalizeProductLink } from '@/services/productLink';
 import { useAppNavigation } from '@/hooks/appNav';
@@ -135,19 +136,6 @@ const AddGiftPage = () => {
         else navigation.goBack();
     };
 
-    const addImageToForm = (body: FormData) => {
-        if (!image) return;
-        if (Platform.OS === 'web' && image.file) {
-            body.append('image', image.file);
-        } else {
-            body.append('image', {
-                uri: image.uri,
-                name: image.fileName || image.uri.split('/').pop() || 'gift-photo',
-                type: image.mimeType || 'application/octet-stream',
-            } as unknown as Blob);
-        }
-    };
-
     const submitGift = async () => {
         if (!canSubmit || submitting.current) return;
         setError('');
@@ -183,7 +171,7 @@ const AddGiftPage = () => {
                 if (image) {
                     body = new FormData();
                     body.append('details', JSON.stringify(giftDetails));
-                    addImageToForm(body);
+                    await appendImageToForm(body, image);
                 }
                 await apiCall(`gifts/${editing.id}`, { method: 'PATCH', body });
                 navigation.goBack();
@@ -194,7 +182,7 @@ const AddGiftPage = () => {
             for (const [field, fieldValue] of Object.entries(giftDetails)) {
                 if (fieldValue !== null) body.append(field, String(fieldValue));
             }
-            addImageToForm(body);
+            if (image) await appendImageToForm(body, image);
             await apiCall(`lists/${listId}/gifts`, { body, method: 'POST' });
             finish();
         } catch (err) {

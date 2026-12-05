@@ -63,4 +63,16 @@ test('Supabase authentication links only the verified account to its HintDrop pr
     const signedIn = req('first');
     await requireAuth(signedIn, res, error => assert.equal(error, undefined));
     assert.deepEqual(signedIn.user, { id: 1 });
+
+    profiles.get(people.first.id).suspended_at = new Date();
+    await assert.rejects(readSupabaseProfile(req('first'), res), { status: 403, code: 'ACCOUNT_SUSPENDED' });
+    await assert.rejects(createSupabaseProfile(req('first', { username: 'another_name' }), res),
+        { status: 403, code: 'ACCOUNT_SUSPENDED' });
+    const suspended = req('first');
+    await requireAuth(suspended, res, error => assert.equal(error.code, 'ACCOUNT_SUSPENDED'));
+    assert.equal(suspended.user, undefined);
+
+    profiles.get(people.first.id).suspended_at = null;
+    await requireAuth(suspended, res, error => assert.equal(error, undefined));
+    assert.deepEqual(suspended.user, { id: 1 });
 });

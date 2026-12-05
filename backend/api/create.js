@@ -1,7 +1,7 @@
 import { ApiError } from "../functions.js";
 import {User, List, UserList, Gift } from "../models.js";
 import { sequelize } from "../models.js";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, rm, writeFile } from "fs/promises";
 import { giftPhotoDirectory, giftPhotoPath } from "../giftPhotos.js";
 import sharp from "sharp";
 
@@ -60,22 +60,32 @@ export const addToList = async (req) => {
 			imageBuffer = await sharp(sourceBuffer).rotate().png().toBuffer();
 		}
 		
-		const gift = await Gift.create({
-			list_id: listId,
-			name: name.trim(),
-			description: description?.trim() || null,
-			url: url?.trim() || null,
-			price: cleanedPrice,
-			quantity: cleanedQuantity,
-			priority: cleanedPriority,
-			has_image: Boolean(imageBuffer),
-			image_version: imageBuffer ? 1 : 0
-		});
+		// Hold the list's foreign-key lock until the photo has been written.
+		const gift = await sequelize.transaction(async transaction => {
+			const newGift = await Gift.create({
+				list_id: listId,
+				name: name.trim(),
+				description: description?.trim() || null,
+				url: url?.trim() || null,
+				price: cleanedPrice,
+				quantity: cleanedQuantity,
+				priority: cleanedPriority,
+				has_image: Boolean(imageBuffer),
+				image_version: imageBuffer ? 1 : 0
+			}, { transaction });
 
-		if (imageBuffer) {
-			await mkdir(giftPhotoDirectory, { recursive: true });
-			await writeFile(giftPhotoPath(gift.id, 1), imageBuffer);
-		}
+			if (imageBuffer) {
+				const path = giftPhotoPath(newGift.id, 1);
+				await mkdir(giftPhotoDirectory, { recursive: true });
+				try {
+					await writeFile(path, imageBuffer);
+				} catch (error) {
+					await rm(path, { force: true }).catch(() => {});
+					throw error;
+				}
+			}
+			return newGift;
+		});
 
 		return {status: 201, content: {giftId: gift.id}};
 	} catch (error) {
@@ -99,28 +109,31 @@ export const shareList = async (req) => {
     if (targetUser.id === id) throw new ApiError( 400, "You cannot share a list with yourself" );
 
 
-    const ownerMembership = await UserList.findOne({
-      where: { user_id: id, list_id: listId, role: "owner", archived_at: null },
-      include: [{ model: List, as: "list" }],
+    return await sequelize.transaction(async transaction => {
+      // Keep shares ordered with invite acceptance and account deletion.
+      const list = await List.findByPk(listId, { transaction, lock: transaction.LOCK.SHARE });
+      const ownerMembership = await UserList.findOne({
+        where: { user_id: id, list_id: listId, role: "owner", archived_at: null },
+        transaction,
+      });
+      if (!list || !ownerMembership) throw new ApiError(403, "Forbidden: You do not own this list");
+      if (!list.is_shareable) throw new ApiError(403, "This list is not shareable");
+
+      const existingMembership = await UserList.findOne({
+        where: { user_id: targetUser.id, list_id: listId }, transaction, lock: true,
+      });
+      if (existingMembership) {
+        if (!existingMembership.archived_at) throw new ApiError(409, "User already has access to this list");
+        existingMembership.archived_at = null;
+        existingMembership.role = role;
+        existingMembership.last_opened_at = null;
+        await existingMembership.save({ transaction });
+        return { status: 200, content: { shared: { username: targetUser.username } } };
+      }
+
+      await UserList.create({ user_id: targetUser.id, list_id: listId, role }, { transaction });
+      return { status: 201, content: { shared: { username: targetUser.username } } };
     });
-    if (!ownerMembership) throw new ApiError( 403, "Forbidden: You do not own this list" );
-    if (!ownerMembership.list.is_shareable) throw new ApiError( 403, "This list is not shareable");
-
-
-    const existingMembership = await UserList.findOne({ where: { user_id: targetUser.id, list_id: listId },});
-    if (existingMembership) {
-		if (existingMembership.archived_at) {
-			existingMembership.archived_at = null;
-			existingMembership.role = role;
-			existingMembership.last_opened_at = null;
-			await existingMembership.save();
-			return { status: 200, content: { shared: { username: targetUser.username } }};
-		} else throw new ApiError(409, "User already has access to this list");
-	}
-
-    await UserList.create({ user_id: targetUser.id, list_id: listId, role });
-
-    return { status: 201, content: { shared: { username: targetUser.username } }};
   } catch (error) {
     throw error instanceof ApiError ? error : new ApiError(500, error.message);
   }

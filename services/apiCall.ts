@@ -1,6 +1,13 @@
 import ENDPOINT from "./serverEndpoint";
 import { getToken } from "./storeFuncs";
 
+const suspensionListeners = new Set<(token: string) => void>();
+
+export const onAccountSuspended = (listener: (token: string) => void) => {
+	suspensionListeners.add(listener);
+	return () => { suspensionListeners.delete(listener); };
+};
+
 type ApiMethod = "GET" | "POST" | "PATCH" | "DELETE" | "PUT";
 
 const buildUrl = (api: string, query?: Record<string, unknown>) => {
@@ -55,7 +62,14 @@ async function apiCall<T=unknown>(api: string, { method = "GET", body = {}, head
 
 		if (result.ok) return data as T;
 
-		throw new Error(data?.error || data?.message || text || `Request failed with status ${result.status}`);
+		const error = Object.assign(
+			new Error(data?.error || data?.message || text || `Request failed with status ${result.status}`),
+			{ code: data?.code, status: result.status },
+		);
+		if (result.status === 403 && error.code === 'ACCOUNT_SUSPENDED' && token) {
+			for (const listener of suspensionListeners) listener(token);
+		}
+		throw error;
 	} catch (error) {
 		console.error("Error making API call:", error);
 		throw error;

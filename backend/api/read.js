@@ -84,10 +84,11 @@ export const getLists = async (req) => {
 };
 
 const giftForMember = (model, role, viewerId) => {
-	const { list_id, reserved_by_user_id, updated_at, ...gift } = model.toJSON();
+	const { list_id, reserved_by_user_id, purchased, updated_at, ...gift } = model.toJSON();
 	if (role !== "owner") {
 		gift.reservation = reserved_by_user_id == null ? "available"
 			: Number(reserved_by_user_id) === Number(viewerId) ? "mine" : "taken";
+		if (gift.reservation === "mine") gift.purchased = purchased;
 	}
 	return gift;
 };
@@ -226,7 +227,7 @@ export const getReservedGifts = async (req, res) => {
 	const userId = req.user.id;
 	const gifts = await Gift.findAll({
 		where: { reserved_by_user_id: userId },
-		attributes: ["id", "name", "price"],
+		attributes: ["id", "name", "price", "purchased"],
 		include: [{
 			model: List,
 			attributes: ["name"],
@@ -249,6 +250,7 @@ export const getReservedGifts = async (req, res) => {
 				id: gift.id,
 				name: gift.name,
 				price: gift.price,
+				purchased: gift.purchased,
 				list_name: gift.List.name,
 			})),
 		},

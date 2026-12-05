@@ -1,4 +1,4 @@
-import { fromByteArray } from 'base64-js';
+import { prepareAuthPkce } from './authPkce';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { Platform } from 'react-native';
@@ -9,35 +9,6 @@ const nativeReturn = 'com.dkosch.hintdrop://auth/callback';
 export const isExpoGo = Platform.OS !== 'web' && Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const errorKeys = ['error', 'error_code', 'error_description'];
 const hasGoogleError = (params: URLSearchParams) => errorKeys.some(key => params.has(key));
-
-const prepareGoogleSignIn = async () => {
-    if (Platform.OS !== 'web') {
-        const Crypto = await import('expo-crypto');
-        // Supabase uses Web Crypto for PKCE. Use Expo's native random values and SHA-256.
-        if (!globalThis.crypto?.getRandomValues) {
-            Object.defineProperty(globalThis, 'crypto', {
-                configurable: true,
-                value: { getRandomValues: Crypto.getRandomValues },
-            });
-        }
-        if (!globalThis.crypto.subtle) {
-            Object.defineProperty(globalThis.crypto, 'subtle', {
-                configurable: true,
-                value: {
-                    digest(algorithm: string, data: BufferSource) {
-                        if (algorithm !== 'SHA-256') throw new Error('Unsupported digest algorithm.');
-                        return Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, data);
-                    },
-                },
-            });
-        }
-        globalThis.btoa ??= text => fromByteArray(Uint8Array.from(text, char => char.charCodeAt(0)));
-    }
-
-    if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle || typeof TextEncoder === 'undefined') {
-        throw new Error('Google sign-in requires a secure connection. Use localhost or HTTPS.');
-    }
-};
 
 const finishGoogleSignIn = async (callback: URL) => {
     if (!supabase) return;
@@ -72,7 +43,7 @@ export const signInWithGoogle = async () => {
         throw new Error('Google sign-in needs a HintDrop development build. Expo Go cannot open the return link.');
     }
 
-    await prepareGoogleSignIn();
+    await prepareAuthPkce();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     const response = await fetch(supabaseUrl + '/auth/v1/settings', {

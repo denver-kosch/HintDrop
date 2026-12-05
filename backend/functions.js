@@ -1,9 +1,10 @@
 import { SERVER_HOST, SERVER_PORT } from "./config.js";
 
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message);
     this.status = status;
+    this.code = code;
     this.name = 'ApiError';
   }
 };
@@ -14,7 +15,7 @@ const sendJsonResponse = (res, status, content = {}) => {
 };
 
 export const handleError = (error, res) => {
-  if (error instanceof ApiError) sendJsonResponse(res, error.status, { error: error.message });
+  if (error instanceof ApiError) sendJsonResponse(res, error.status, { error: error.message, ...(error.code ? { code: error.code } : {}) });
   else sendJsonResponse(res, 500, { error: 'Internal Server Error' });
 };
 

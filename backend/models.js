@@ -26,6 +26,11 @@ const syncDB = async () => {
 		alter: false,
 		force: false,
 	});
+	// sync() does not add new columns to tables that already exist.
+	if (!USE_SUPABASE_AUTH) {
+		const migration = new URL("./migrations/20261204_add_gift_purchase_status.sql", import.meta.url);
+		await sequelize.query(readFileSync(migration, "utf8"));
+	}
 	console.log('Database synchronized.');
 }
 
@@ -49,7 +54,7 @@ export const User = sequelize.define("User", {
 		type: DataTypes.STRING,
 		allowNull: USE_SUPABASE_AUTH
 	},
-	...(USE_SUPABASE_AUTH ? { auth_user_id: { type: DataTypes.UUID, unique: true } } : {}),
+	...(USE_SUPABASE_AUTH ? { auth_user_id: { type: DataTypes.UUID, unique: true }, suspended_at: { type: DataTypes.DATE } } : {}),
 	first_name: {
 		type: DataTypes.STRING,
 		allowNull: true,
@@ -184,6 +189,11 @@ export const Gift = sequelize.define("Gift", {
 			model: User,
 			key: 'id'
 		}
+	},
+	purchased: {
+		type: DataTypes.BOOLEAN,
+		allowNull: false,
+		defaultValue: false,
 	},
 	has_image: {
 		type: DataTypes.BOOLEAN,

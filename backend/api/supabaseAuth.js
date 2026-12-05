@@ -28,7 +28,14 @@ export const getSupabaseUser = async req => {
 	return user;
 };
 
-const findProfile = id => User.findOne({ where: { auth_user_id: id }, attributes: profileFields });
+export const suspendedAccountError = () => new ApiError(403, 'Your HintDrop account is suspended.', 'ACCOUNT_SUSPENDED');
+
+const findProfile = async id => {
+    const profile = await User.findOne({ where: { auth_user_id: id }, attributes: [...profileFields, 'suspended_at'] });
+    if (!profile) return null;
+    if (profile.suspended_at) throw suspendedAccountError();
+    return Object.fromEntries(profileFields.map(field => [field, profile[field]]));
+};
 
 export const readSupabaseProfile = async (req, res) => {
 	res.set('Cache-Control', 'private, no-store');

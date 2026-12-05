@@ -1,11 +1,12 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { CollectionBack, CollectionButton, CollectionRow, formatGiftPrice } from '@/components/collectionControls';
+import { CollectionBack, CollectionButton, formatGiftPrice } from '@/components/collectionControls';
 import ScreenHeading from '@/components/screenHeading';
 import { useAppNavigation } from '@/hooks/appNav';
 import { useToken } from '@/hooks/storeHooks';
+import { ForwardIcon } from '@/hooks/icons';
 import apiCall from '@/services/apiCall';
 import { useListStyles } from '@/styles';
 import type { ReservedGift } from '@/types';
@@ -18,6 +19,8 @@ const ReservationsPage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
+    const [savingId, setSavingId] = useState<number | null>(null);
+    const saving = useRef(false);
 
     useFocusEffect(useCallback(() => {
         setGifts([]);
@@ -32,6 +35,23 @@ const ReservationsPage = () => {
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [token, retry]));
+
+    const changePurchase = async (gift: ReservedGift) => {
+        if (saving.current) return;
+        saving.current = true;
+        setSavingId(gift.id);
+        try {
+            const { purchased } = await apiCall<{ purchased: boolean }>(`gifts/${gift.id}/purchase`, {
+                method: 'PATCH', body: { purchased: !gift.purchased },
+            });
+            setGifts(current => current.map(item => item.id === gift.id ? { ...item, purchased } : item));
+        } catch (error) {
+            Alert.alert('Could not update purchase', error instanceof Error ? error.message : 'Try again in a moment.');
+        } finally {
+            saving.current = false;
+            setSavingId(null);
+        }
+    };
 
     const renderEmpty = () => {
         if (!token) return <View style={styles.card}><Text style={styles.muted}>Log in to see your reservations.</Text></View>;
@@ -60,13 +80,30 @@ const ReservationsPage = () => {
                 ListHeaderComponent={
                     <View style={styles.intro}>
                         <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
-                        <ScreenHeading title="Your reservations" glyph="bookmark" subtitle="The gifts you've reserved across shared lists." />
+                        <ScreenHeading title="Your reservations" glyph="bookmark" subtitle="Keep track of the gifts you still need to buy." />
                     </View>
                 }
                 ListEmptyComponent={renderEmpty()}
+                ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
                 renderItem={({ item: gift }) => (
-                    <CollectionRow title={gift.name} subtitle={gift.list_name} caption={formatGiftPrice(gift.price)}
-                        styles={styles} onPress={() => navigation.navigate('GiftDetail', { id: gift.id })} />
+                    <View style={[styles.card, gift.purchased && styles.purchasedCard]}>
+                        <Pressable accessibilityRole="button" disabled={savingId !== null}
+                            style={({ pressed }) => [styles.secondaryRow, { alignItems: 'center', minHeight: 44 }, pressed && styles.pressed]}
+                            onPress={() => navigation.navigate('GiftDetail', { id: gift.id })}>
+                            <View style={styles.cardContent}>
+                                <Text style={styles.cardTitle}>{gift.name}</Text>
+                                <Text style={styles.muted}>{gift.list_name}</Text>
+                                <Text style={styles.caption}>
+                                    {[gift.purchased ? 'Purchased' : 'To buy', formatGiftPrice(gift.price)].filter(Boolean).join(' · ')}
+                                </Text>
+                            </View>
+                            <ForwardIcon size={18} color={styles.chevron.color} />
+                        </Pressable>
+                        <CollectionButton
+                            label={savingId === gift.id ? 'Saving…' : gift.purchased ? 'Mark as not purchased' : 'Mark as purchased'}
+                            tone={gift.purchased ? 'secondary' : 'primary'}
+                            styles={styles} disabled={savingId !== null} onPress={() => changePurchase(gift)} />
+                    </View>
                 )}
             />
         </SafeAreaView>

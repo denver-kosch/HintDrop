@@ -45,7 +45,7 @@ export const revokeListAccess = async (req) => {
 		});
 		if (!membership) throw new ApiError(404, "Sharing access is no longer active");
 		await membership.update({ archived_at: new Date() }, { transaction });
-		await Gift.update({ reserved_by_user_id: null }, {
+		await Gift.update({ reserved_by_user_id: null, purchased: false }, {
 			where: { list_id: listId, reserved_by_user_id: membership.user_id },
 			transaction, silent: true,
 		});

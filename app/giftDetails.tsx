@@ -16,7 +16,7 @@ const GiftDetailsPage = () => {
     const styles = useGiftDetailStyles();
     const [gift, setGift] = useState<Gift | null>(null);
     const [role, setRole] = useState<string>();
-    const [reserving, setReserving] = useState(false);
+    const [saving, setSaving] = useState<'reservation' | 'purchase' | null>(null);
     const reservationBusy = useRef(false);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
@@ -65,23 +65,42 @@ const GiftDetailsPage = () => {
     const changeReservation = async () => {
         if (reservationBusy.current || (gift?.reservation !== 'available' && gift?.reservation !== 'mine')) return;
         reservationBusy.current = true;
-        setReserving(true);
+        setSaving('reservation');
         setActionError('');
         try {
             const action = gift.reservation === 'mine' ? 'unreserve' : 'reserve';
-            const { reservation } = await apiCall<{ reservation: GiftReservation }>(`gifts/${id}/${action}`, { method: 'PATCH' });
-            setGift(current => current?.id === id ? { ...current, reservation } : current);
+            const { reservation, purchased } = await apiCall<{ reservation: GiftReservation; purchased?: boolean }>(
+                `gifts/${id}/${action}`, { method: 'PATCH' });
+            setGift(current => current?.id === id ? { ...current, reservation, purchased } : current);
         } catch (err) {
             setActionError(err instanceof Error ? err.message : "Couldn't update this reservation. Try again");
             setRetry(value => value + 1);
         } finally {
             reservationBusy.current = false;
-            setReserving(false);
+            setSaving(null);
+        }
+    };
+
+    const changePurchase = async () => {
+        if (reservationBusy.current || gift?.reservation !== 'mine') return;
+        reservationBusy.current = true;
+        setSaving('purchase');
+        setActionError('');
+        try {
+            const { purchased } = await apiCall<{ purchased: boolean }>(`gifts/${id}/purchase`, { method: 'PATCH', body: { purchased: !gift.purchased } });
+            setGift(current => current?.id === id ? { ...current, purchased } : current);
+        } catch (error) {
+            setActionError(error instanceof Error ? error.message : "Couldn't update purchase status. Try again.");
+            setRetry(value => value + 1);
+        } finally {
+            reservationBusy.current = false;
+            setSaving(null);
         }
     };
 
     const canEdit = role === 'owner' || role === 'editor';
     const reservation = role === 'viewer' || role === 'editor' ? gift?.reservation : undefined;
+    const purchased = reservation === 'mine' && gift?.purchased;
     const productLink = gift?.url?.trim();
     const openProduct = async () => {
         if (!productLink || !/^https?:\/\//i.test(productLink)) return;
@@ -140,18 +159,22 @@ const GiftDetailsPage = () => {
                                             color={(reservation === 'mine' ? styles.reservationMineIcon
                                                 : reservation === 'taken' ? styles.reservationTakenIcon : styles.reservationAvailableIcon).color} size={19} />
                                         <Text style={styles.reservationTitle}>
-                                            {reservation === 'mine' ? 'Reserved by you' : reservation === 'taken' ? 'Already reserved' : 'Available to reserve'}
+                                            {reservation === 'mine' ? (purchased ? 'Purchased' : 'Reserved by you') : reservation === 'taken' ? 'Already reserved' : 'Available to reserve'}
                                         </Text>
                                     </View>
                                     <Text style={styles.muted}>
-                                        {reservation === 'taken' ? 'Someone else has this gift covered.' :
+                                        {purchased ? 'Only you can see that this gift is purchased.' : reservation === 'taken' ? 'Someone else has this gift covered.' :
                                             guided && reservation === 'available' ? "Tap Reserve gift if you plan to buy it. This doesn't buy it, and the list owner won't see your reservation." :
                                             guided && reservation === 'mine' ? 'You can find this later under Your reservations on Home.' :
                                             'Reservations are hidden from the list owner.'}
                                     </Text>
+                                    {reservation === 'mine' ? (
+                                        <CollectionButton label={saving === 'purchase' ? 'Saving…' : purchased ? 'Mark as not purchased' : 'Mark as purchased'}
+                                            tone={purchased ? 'secondary' : 'primary'} styles={styles} disabled={saving !== null} onPress={changePurchase} />
+                                    ) : null}
                                     {reservation !== 'taken' ? (
-                                        <CollectionButton label={reserving ? 'Updating…' : reservation === 'mine' ? 'Release reservation' : 'Reserve gift'}
-                                            tone={reservation === 'mine' ? 'secondary' : 'primary'} styles={styles} disabled={reserving} onPress={changeReservation} />
+                                        <CollectionButton label={saving === 'reservation' ? 'Updating…' : reservation === 'mine' ? 'Release reservation' : 'Reserve gift'}
+                                            tone={reservation === 'mine' ? 'secondary' : 'primary'} styles={styles} disabled={saving !== null} onPress={changeReservation} />
                                     ) : null}
                                     {guided && reservation === 'mine' ? (
                                         <CollectionButton label="View your reservations" tone="primary" styles={styles}

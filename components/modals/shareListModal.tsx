@@ -2,6 +2,7 @@ import { profilePhotoUrl } from '@/services/serverEndpoint';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ListModalFrame from '@/components/modals/listModalFrame';
+import InviteLinksCard from '@/components/modals/inviteLinksCard';
 import apiCall from '@/services/apiCall';
 import { useListModalStyles } from '@/styles';
 import type { ShareListModalProps } from '@/types';
@@ -286,6 +287,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
             {removeTarget ? renderRemoveConfirmation() : (
                 <>
                     {showPeopleWithAccess ? renderPeopleWithAccess() : null}
+                    {!selected && !query ? <InviteLinksCard listId={list.id} allowed={allowed} /> : null}
                     {renderSharing()}
                     {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
                     <View style={styles.actions}>

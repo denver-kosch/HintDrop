@@ -9,6 +9,7 @@ export type RootStackParamList = {
     CreateList: { productUrl?: string; guided?: boolean } | undefined;
     GettingStarted: { task?: 'make' | 'shop' } | undefined;
     GuideLogin: undefined;
+    JoinList: undefined;
     EditProfile: undefined;
     Register: undefined;
     GiftDetail: { id: number; guided?: boolean };
@@ -140,6 +141,7 @@ export type ReservedGift = {
     name: string;
     list_name: string;
     price: string | number | null;
+    purchased: boolean;
 };
 
 export type GiftPriority = 'low' | 'medium' | 'high';
@@ -155,4 +157,5 @@ export type Gift = {
     quantity?: number;
     priority?: GiftPriority | null;
     reservation?: GiftReservation;
+    purchased?: boolean;
 };

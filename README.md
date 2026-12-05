@@ -16,7 +16,22 @@ Run `pnpm test:supabase`. It starts a temporary Express instance on localhost, t
 
 With the same local-only test configuration, run `pnpm dev:supabase --web` for a browser test on your Mac, or `pnpm dev:supabase --ios` for the iOS simulator. The dev API only listens on localhost. With Tailscale connected, the web command also makes a private HTTPS phone preview (see below). This does not change `pnpm all`.
 
-In HintDrop Dev, open **Authentication → Users** and use **Add user → Create new user** with **Auto Confirm User** for a disposable test account. Sign in with that account in HintDrop and choose a username. Do not use an existing password. Self-service email signup, recovery, and production hosting are not part of this pass.
+For an admin-created test account, go to **Authentication → Users → Add user → Create new user** in HintDrop Dev and select **Auto Confirm User**. For self-service signup, set up email delivery first.
+
+## Enable self-service email signup
+
+1. In HintDrop Dev, leave **Allow new users to sign up** and **Confirm email** enabled under **Authentication → Sign In / Providers**. Do not turn confirmation off to work around email delivery.
+2. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) with a verified sender in **Authentication → Emails → SMTP Settings**. Supabase's default service is limited to project team addresses and does not support editing templates on new Free projects. Keep SMTP credentials in Supabase, not this repo. Turn off link tracking for Auth emails if your provider enables it by default.
+3. In **Authentication → Emails → Templates → Confirm signup**, set the subject to `Confirm your HintDrop account` and paste [the signup template](supabase/templates/confirm-signup.html). It sends a code using `{{ .Token }}`, not a link. No additional redirect URLs are needed for email signup.
+4. Run `pnpm dev:supabase --web`. Open a fresh list invite in a signed-out browser, select **Sign in → Create an account**, enter an email and a new password, and then enter the code from the inbox. Choose a username and confirm that you land back on **Join a list** with **Accept invite** available. After logging out, sign back in with the new email and password. The same code flow works without leaving HintDrop in the Supabase Expo preview.
+
+## Enable password reset
+
+1. In HintDrop Dev, open **Authentication → Emails → Templates → Reset password**. Set the subject to `Reset your HintDrop password` and paste [the reset password template](supabase/templates/reset-password.html). Use the same SMTP settings as signup. This is a separate template from **Confirm signup** and needs no new redirect URL.
+2. Run `pnpm dev:supabase --web` and open **Forgot password?** from Login. Use an existing disposable email account you control. Enter the emailed code, choose a new password, then log in. Confirm the old password no longer works and the new one opens the same profile.
+3. To test from an invitation, start in a signed-out private browser window from a fresh invite link. Reset, log in with the new password, and check that **Accept invite** is still available.
+
+The reset uses a temporary session for changing the password. It never signs the user into HintDrop automatically.
 
 ## Try Google sign-in
 
@@ -29,15 +44,40 @@ For real Google sign-in on mobile, use a rebuilt HintDrop native app, not Expo G
 
 ## Test in Expo Go
 
-Put your Mac and phone on the same Wi-Fi with Tailscale connected on both. Run `pnpm dev:supabase --expo-go` and scan the new QR code with your phone. Expo serves the native bundle over Wi-Fi. The app talks to the Supabase dev backend over a private Tailscale HTTPS address, not `127.0.0.1`.
+Run `pnpm dev:supabase --expo-go`. The launcher chooses a mode at startup:
 
-Sign in with your confirmed HintDrop Dev email test account. The Google logo is a placeholder in Expo Go; use the web preview for real Google login. The Expo Go preview runs on a different port so you can leave the Supabase web preview open. Ctrl+C stops the Expo Go preview and unshares its API.
+- **Tailscale connected on the Mac:** Connect Tailscale on your phone, scan **Expo Go over Tailscale**, and sign in with your HintDrop Dev email test account. Both the native bundle and the HTTPS API are private to Tailscale.
+- **Tailscale off or unavailable:** The launcher runs the usual local Expo setup (`pnpm all`). Use the same Wi-Fi on both devices, scan the normal Expo QR code, and sign in with your local HintDrop account. This uses the local database, not Supabase. Add `--local-only` to choose this mode even when Tailscale is connected.
+
+The Google logo is a placeholder in Expo Go. Use the web preview for real Google sign-in. Ctrl+C stops the preview.
 
 ## Open the dev web app on your phone
 
 Connect Tailscale on your Mac and phone. Run `pnpm dev:supabase --web` and open the **Phone preview** HTTPS URL printed in the terminal on your phone. If Tailscale asks you to enable Serve or HTTPS, follow its setup prompt. Add that exact HTTPS URL (including port and trailing slash) to the dev project's Supabase **Redirect URLs** for Google sign-in. Do not change the Google OAuth callback.
 
 The phone gets a snapshot at startup rather than direct access to Metro. Restart the command to pick up code changes on your phone. The Mac's localhost preview still reloads live. Ctrl+C closes both. Use `pnpm dev:supabase --web --local-only` when you don't want a phone preview.
+
+## Test invitations and purchases
+
+On the owner account, open a shareable list and select **Share list → Create invite link**. Each link is viewer-only, works once, and expires after seven days. Use **Revoke** for unused links and **People with access** to remove someone who already joined. Only send a link to the person you intend to invite.
+
+To test from a text message, run `pnpm dev:supabase --web` with Tailscale on both devices. Create and copy an invite from the **Phone preview** URL, then send it from Messages. Open it as a different user in the phone's browser. The link opens **Join a list** at `/invite/`. Sign in if needed, then tap **Accept invite**. The invite stays in the same browser tab through Google sign-in. Paste the link into a private browser tab to test as a signed-out user if you are already signed in as the owner.
+
+Leave the web preview running while testing. For Expo Go, use **Lists → Join with an invite** and paste the link instead. Older browser links to the home page still work. For another HTTPS host, set `EXPO_PUBLIC_HINTDROP_INVITE_ORIGIN` and serve the web app at both `/` and `/invite/`. Opening a text directly in the installed app would need a public domain and a signed build; this test stays in the browser.
+
+On the shopper account, reserve a gift, then use **Mark as purchased** in **Your Reservations** or Gift Details. The owner and other shoppers do not see your purchase status. Releasing a reservation or losing access clears it.
+
+## Try the admin dashboard
+
+1. Apply `20261205152500_add_admin_dashboard.sql`, `20261205153700_add_account_deletion.sql`, `20261205154300_add_account_suspensions.sql`, and `20261205160000_add_admin_deletion_reviews.sql` from `supabase/migrations/` to HintDrop Dev, in that order.
+2. Sign into HintDrop Dev as yourself and finish setting up your username. In **Supabase → Authentication → Users**, copy the **User UID** for that same account. Put it in the ignored `.env.supabase.test.local` as `HINTDROP_SUPERADMIN_AUTH_ID=<your Supabase User UID>`. This is the only superadmin. Do not prefix the setting with `EXPO_PUBLIC_`.
+3. Run `pnpm dev:supabase --web`, sign in normally, and open `http://localhost:8082/admin/` in the same browser. Signed-out visitors and non-staff are sent back to the home page. Browse recent linked accounts, filter by role, or search by username. The superadmin can also search by email, grant or remove admin, preview deletion, and open **Activity** to review recent role changes and deletions.
+4. To enable permanent deletion, create a **secret key** (`sb_secret_…`) for **HintDrop Dev** and set it as `SUPABASE_ACCOUNT_DELETE_KEY` in `.env.supabase.test.local`. Keep it server-only, never under `EXPO_PUBLIC_`, and restart. Without the key, the dashboard only previews the impact.
+5. Test with disposable accounts first. As superadmin, open **Preview deletion** and type the full username exactly. Staff must be demoted before deleting them; the superadmin cannot be deleted here. The delete removes the Auth account, profile and owned lists, releases reservations on other lists, and leaves only a dismissible notice under **Lists** for affected members. Photos stop being served and are removed from disk by a retryable cleanup job. The audit stores numeric account IDs and the action, not copies of account or list content.
+
+6. In the account details, Admins can suspend ordinary users without removing data. Only the superadmin can suspend admins or use **Restore access**. Existing sessions are blocked at their next app request. Suspending an admin removes their admin role; restoring access does not restore it. The superadmin cannot be suspended here. Suspension does not require a Supabase secret key. The **Suspended** filter and **Activity** log show these changes.
+
+7. Regular admins can **Request deletion** for an ordinary account and must provide a reason. Only one request can be waiting for review per target account, but an admin can request deletion for several different accounts. The superadmin opens **Requests** to review the reason and deletion impact. **Dismiss request** leaves the account unchanged. **Approve and delete account** still requires the exact username and the configured deletion key. Reasons are removed from the queue when resolved; actions remain in **Activity**.
 
 ## Where things live
 

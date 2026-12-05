@@ -1,6 +1,10 @@
 import express from 'express';
+import { mountAdminRoutes } from './api/admin.js';
+import { servePhonePreview } from './phonePreview.js';
 import { createServer } from 'http';
-import { connectDB } from './models.js';
+import { getRemovalNotices, dismissRemovalNotice } from './api/removalNotices.js';
+import { cleanDeletedPhotos } from './deletedPhotos.js';
+import { User, connectDB } from './models.js';
 import cors from 'cors';
 import multer from 'multer';
 import { dirname, join } from 'path';
@@ -12,9 +16,10 @@ import { readSupabaseProfile, createSupabaseProfile } from './api/supabaseAuth.j
 import { profilePhotoDirectory } from './giftPhotos.js';
 import { createList, addToList, shareList } from './api/create.js';
 import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers, getReservedGifts } from './api/read.js';
-import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift } from './api/update.js';
+import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift, setGiftPurchased } from './api/update.js';
 import { deleteList, deleteGift, deleteUser, revokeListAccess } from './api/delete.js';
 import { previewProductLink } from './api/productPreview.js';
+import { getListInvites, createListInvite, revokeListInvite, acceptListInvite } from './api/listInvites.js';
 
 
 const app = express();
@@ -33,7 +38,19 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 app.use(express.json(), cors(), express.urlencoded({ extended: true }));
 app.get('/images/profilePic/placeholder.png', (_req, res) => res.sendFile(join(__dirname, 'public/images/profilePic/placeholder.png')));
-app.use('/images/profilePic', express.static(fileURLToPath(profilePhotoDirectory)));
+app.use('/images/profilePic', async (req, res, next) => {
+    if (!USE_SUPABASE_AUTH) return next();
+    // Deleted profiles must not serve a photo while disk cleanup is pending.
+    const id = /^\/([1-9]\d{0,9})\.png$/.exec(req.path)?.[1];
+    if (!id || Number(id) > 2147483647) return res.sendStatus(404);
+    try {
+        if (!await User.count({ where: { id, has_pfp: true } })) return res.sendStatus(404);
+        res.set('Cache-Control', 'no-store');
+        next();
+    } catch {
+        res.sendStatus(503);
+    }
+}, express.static(fileURLToPath(profilePhotoDirectory)));
 const server = createServer(app);
 
 app.use((req, res, next) => {
@@ -44,6 +61,11 @@ app.use((req, res, next) => {
 (async () => {
 		try {
 			await connectDB();
+            if (USE_SUPABASE_AUTH && process.env.SUPABASE_ACCOUNT_DELETE_KEY?.startsWith('sb_secret_')) {
+                const sweep = () => cleanDeletedPhotos().catch(() => console.warn('Could not process deleted photos.'));
+                void sweep();
+                setInterval(sweep, 60_000).unref();
+            }
 			server.listen(SERVER_PORT, SERVER_HOST, () => {console.log(`Server running on http://${SERVER_HOST}:${SERVER_PORT}`)});
 		} catch (error) {
 			console.log(error.message);
@@ -54,6 +76,8 @@ app.use((req, res, next) => {
 if (USE_SUPABASE_AUTH) {
 	app.get('/auth/profile', asyncHandler(readSupabaseProfile));
 	app.post('/auth/profile', asyncHandler(createSupabaseProfile));
+    app.get('/users/me/removed-lists', requireAuth, asyncHandler(getRemovalNotices));
+    app.delete('/users/me/removed-lists/:id', requireAuth, asyncHandler(dismissRemovalNotice));
 } else {
 	app.post('/auth/register', asyncHandler(register));
 	app.post('/auth/login', asyncHandler(login));
@@ -90,6 +114,10 @@ app.delete('/lists/:listId', requireAuth, asyncHandler(deleteList));
 app.post('/lists/:listId/gifts', requireAuth, upload.single('image'), asyncHandler(addToList));
 
 app.post('/lists/:listId/share', requireAuth, asyncHandler(shareList));
+app.get('/lists/:listId/invites', requireAuth, asyncHandler(getListInvites));
+app.post('/lists/:listId/invites', requireAuth, asyncHandler(createListInvite));
+app.delete('/lists/:listId/invites/:inviteId', requireAuth, asyncHandler(revokeListInvite));
+app.post('/invites/accept', requireAuth, asyncHandler(acceptListInvite));
 app.get('/lists/:listId/members', requireAuth, asyncHandler(getListMembers));
 app.delete('/lists/:listId/members/:membershipId', requireAuth, asyncHandler(revokeListAccess));
 
@@ -106,16 +134,17 @@ app.delete('/gifts/:giftId', requireAuth, asyncHandler(deleteGift));
 app.patch('/gifts/:giftId/reserve', requireAuth, asyncHandler(reserveGift));
 
 app.patch('/gifts/:giftId/unreserve', requireAuth, asyncHandler(unreserveGift));
+app.patch('/gifts/:giftId/purchase', requireAuth, asyncHandler(setGiftPurchased));
+
+// Dashboard endpoints are off unless the Supabase backend has a configured owner.
+if (USE_SUPABASE_AUTH) mountAdminRoutes(app, {
+    superadminId: process.env.HINTDROP_SUPERADMIN_AUTH_ID,
+    deleteKey: process.env.SUPABASE_ACCOUNT_DELETE_KEY,
+});
 
 // Exported web preview only. Do not serve the checkout or Metro over Tailscale.
 if (USE_SUPABASE_AUTH && SERVER_HOST === '127.0.0.1' && process.env.HINTDROP_PHONE_PREVIEW_DIR) {
-    app.use(express.static(process.env.HINTDROP_PHONE_PREVIEW_DIR, {
-        dotfiles: 'deny',
-        setHeaders: res => {
-            res.setHeader('Cache-Control', 'no-store');
-            res.setHeader('Referrer-Policy', 'no-referrer');
-        },
-    }));
+    servePhonePreview(app, process.env.HINTDROP_PHONE_PREVIEW_DIR);
 }
 
 app.use((error, _req, res, next) => {
