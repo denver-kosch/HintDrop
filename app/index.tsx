@@ -6,6 +6,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { CollectionButton, CollectionRow } from '@/components/collectionControls';
 import ListModalFrame from '@/components/modals/listModalFrame';
 import ProductLinkCapture from '@/components/productLinkCapture';
+import ReportUpdates from '@/components/reportUpdates';
+import { supabase } from '@/services/supabaseClient';
 import { useAppNavigation } from '@/hooks/appNav';
 import { ForwardIcon, HintGlyph } from '@/hooks/icons';
 import { useProfile, useToken } from '@/hooks/storeHooks';
@@ -27,8 +29,10 @@ const HELP_HIDDEN_KEY = 'hintdrop.homeHelpHidden';
 const timestamp = (date?: string | null) => (date ? Date.parse(date) || 0 : 0);
 const lastEditedAt = (list: HomeList) => Math.max(timestamp(list.updated_at), timestamp(list.last_gift_added_at));
 const listName = (list: HomeList) => list.name || 'Untitled list';
-const listCaption = (list: HomeList, isOwned: boolean) =>
-    isOwned ? 'Your list' : list.owner ? `Shared by @${list.owner}` : 'Shared with you';
+const listCaption = (list: HomeList, isOwned: boolean) => {
+    const caption = isOwned ? 'Your list' : list.owner ? `Shared by @${list.owner}` : 'Shared with you';
+    return list.is_closed ? 'Closed · ' + caption : list.is_adult ? '18+ · ' + caption : caption;
+};
 const giftCountLabel = (count?: number) => count === undefined ? undefined : `${count} ${count === 1 ? 'gift' : 'gifts'}`;
 
 export default function HomePage() {
@@ -80,7 +84,7 @@ export default function HomePage() {
         .sort((a, b) => timestamp(b.membership?.last_opened_at) - timestamp(a.membership?.last_opened_at))[0];
     const pinnedLists = allLists.filter(list => timestamp(list.membership?.pinned_at) > 0)
         .sort((a, b) => timestamp(b.membership?.pinned_at) - timestamp(a.membership?.pinned_at)).slice(0, 2);
-    const giftLists = [...ownedLists].sort((a, b) => lastEditedAt(b) - lastEditedAt(a) || listName(a).localeCompare(listName(b)));
+    const giftLists = ownedLists.filter(list => !list.is_closed).sort((a, b) => lastEditedAt(b) - lastEditedAt(a) || listName(a).localeCompare(listName(b)));
     const destination = (choice?.token === token ? giftLists.find(list => list.id === choice?.id) : undefined) ?? giftLists[0];
     const open = (list: HomeList) => navigation.navigate('ListDetail', { id: list.id });
     const continueWithLink = (productUrl: string) => {
@@ -190,6 +194,7 @@ export default function HomePage() {
                         <Text accessibilityRole="header" style={styles.header}>{token && first_name ? `Hi, ${first_name}` : 'Home'}</Text>
                     </View>
 
+                    {token && supabase ? <ReportUpdates /> : null}
                     {renderContent()}
                     {showHelp ? (
                         <View style={styles.homeHelpRow}>

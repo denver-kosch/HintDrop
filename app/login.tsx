@@ -1,4 +1,4 @@
-import PasswordReset from '@/components/passwordReset';
+import PasswordReset, { type PasswordSaveResult } from '@/components/passwordReset';
 import EmailSignup from '@/components/emailSignup';
 import ScreenHeading from '@/components/screenHeading';
 import { usePendingInvite } from '@/components/pendingInvite';
@@ -16,11 +16,11 @@ import { useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
 import EmailStatusIndicator from '@/components/emailStatusIndicator';
 import { supabase } from '@/services/supabaseClient';
-import { isExpoGo, signInWithGoogle } from '@/services/googleSignIn';
+import { googleSignInEnabled, isExpoGo, signInWithGoogle } from '@/services/googleSignIn';
 
 type LoginContentsProps = LoginPageProps & {
     initialEmail: string;
-    passwordReset: boolean;
+    passwordReset?: PasswordSaveResult;
     onForgotPassword: (email: string) => void;
 };
 
@@ -30,6 +30,7 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
 
     const colorScheme = useColorScheme();
     const [emailBusy, setEmailBusy] = useState(false);
+    const [emailError, setEmailError] = useState('');
     const [googleBusy, setGoogleBusy] = useState(false);
     const [googleError, setGoogleError] = useState('');
 
@@ -52,12 +53,13 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
     const handleSubmit = async () => {
         if (supabase) {
             setEmailBusy(true);
+            setEmailError('');
             try {
-                const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+                const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
                 if (error) throw error;
                 setPassword('');
             } catch (error) {
-                Alert.alert('Login error', error instanceof Error ? error.message : 'Could not sign in.');
+                setEmailError(error instanceof Error ? error.message : 'Could not sign in.');
             } finally {
                 setEmailBusy(false);
             }
@@ -78,7 +80,8 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
 
     return (
         <View style={styles.form}>
-            {passwordReset ? <Text accessibilityLiveRegion="polite" style={styles.text}>Password updated. Log in with your new password.</Text> : null}
+            {passwordReset ? <Text accessibilityLiveRegion="polite" style={styles.text}>{passwordReset === 'verified' ? 'Password updated and verified. Log in with your new password.'
+                : 'Password saved, but email sign-in could not be verified. Try your new password below.'}</Text> : null}
             <View style={styles.field}>
                 <Text style={styles.text}>Email:</Text>
                 <TextInput
@@ -100,6 +103,7 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
                     onChangeText={setPassword}
                 />
             </View>
+            {emailError ? <Text accessibilityRole="alert" style={styles.errorText}>{emailError}</Text> : null}
             <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={handleSubmit} disabled={googleBusy || emailBusy}>
                 <Text style={styles.buttonText}>Login</Text>
             </TouchableOpacity>
@@ -109,7 +113,7 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
                     <Text style={styles.secondaryButtonText}>Forgot password?</Text>
                 </TouchableOpacity>
             ) : null}
-            {supabase || isExpoGo ? (
+            {googleSignInEnabled && (supabase || isExpoGo) ? (
                 <>
                     <View style={styles.socialButtons}>
                         <TouchableOpacity accessibilityRole="button" accessibilityLabel={isExpoGo ? 'Google sign-in preview' : 'Sign in with Google'}
@@ -214,7 +218,7 @@ const LoginPage = () => {
     const [isLogin, setIsLogin] = useState(true);
     const [resettingPassword, setResettingPassword] = useState(false);
     const [loginEmail, setLoginEmail] = useState('');
-    const [passwordReset, setPasswordReset] = useState(false);
+    const [passwordReset, setPasswordReset] = useState<PasswordSaveResult>();
 
     const fromGuide = useRoute().name === 'GuideLogin';
     const { token: invite } = usePendingInvite();
@@ -229,17 +233,17 @@ const LoginPage = () => {
     };
 
     const switchPage = () => {
-        setPasswordReset(false);
+        setPasswordReset(undefined);
         setIsLogin(!isLogin);
     };
 
     const openPasswordReset = (email: string) => {
         setLoginEmail(email);
-        setPasswordReset(false);
+        setPasswordReset(undefined);
         setResettingPassword(true);
     };
 
-    const backFromPasswordReset = (email: string, reset = false) => {
+    const backFromPasswordReset = (email: string, reset?: PasswordSaveResult) => {
         setLoginEmail(email);
         setPasswordReset(reset);
         setResettingPassword(false);

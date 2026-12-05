@@ -6,6 +6,7 @@ import { supabase } from './supabaseClient';
 import { supabaseKey, supabaseUrl } from './supabaseSettings';
 
 const nativeReturn = 'com.dkosch.hintdrop://auth/callback';
+export const googleSignInEnabled = process.env.EXPO_PUBLIC_HINTDROP_EMAIL_ONLY !== '1';
 export const isExpoGo = Platform.OS !== 'web' && Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const errorKeys = ['error', 'error_code', 'error_description'];
 const hasGoogleError = (params: URLSearchParams) => errorKeys.some(key => params.has(key));
@@ -24,7 +25,7 @@ const finishGoogleSignIn = async (callback: URL) => {
 };
 
 export const finishGoogleOnWeb = () => {
-    if (!supabase || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (!googleSignInEnabled || !supabase || Platform.OS !== 'web' || typeof window === 'undefined') return;
     const callback = new URL(window.location.href);
     const errorInHash = hasGoogleError(new URLSearchParams(callback.hash.slice(1)));
     if (callback.pathname !== '/' || !(callback.searchParams.has('code') || hasGoogleError(callback.searchParams) || errorInHash)) return;
@@ -37,7 +38,7 @@ export const finishGoogleOnWeb = () => {
 };
 
 export const signInWithGoogle = async () => {
-    if (!supabase || !supabaseUrl || !supabaseKey) return;
+    if (!googleSignInEnabled || !supabase || !supabaseUrl || !supabaseKey) return;
     const web = Platform.OS === 'web';
     if (isExpoGo) {
         throw new Error('Google sign-in needs a HintDrop development build. Expo Go cannot open the return link.');

@@ -1,4 +1,5 @@
 import { Op } from "sequelize";
+import { checkAdultList, checkListOpen } from "./adultLists.js";
 import { ApiError } from "../functions.js";
 import { sequelize, User, List, Gift, UserList } from "../models.js";
 
@@ -12,15 +13,16 @@ export const deleteList = async (req) => {
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found with provided id");
 
-		const membership = await UserList.findOne({ where: { user_id: id, list_id: listId, role: "owner", archived_at: null } });
-		if (!membership) throw new ApiError(403, "Forbidden: You do not own this list");
-
-		const list = await List.findByPk(listId);
-		if (!list) throw new ApiError(404, "List not found with provided id");
-
-		await list.destroy();
-
-		return { status: 200, content: { message: "List deleted successfully" } };
+        return await sequelize.transaction(async transaction => {
+            const list = await List.findByPk(listId, { transaction, lock: true });
+            const membership = await UserList.findOne({
+                where: { user_id: id, list_id: listId, role: "owner", archived_at: null }, transaction,
+            });
+            if (!list || !membership) throw new ApiError(404, "List not found or access denied");
+            checkListOpen(list);
+            await list.destroy({ transaction });
+            return { status: 200, content: { message: "List deleted successfully" } };
+        });
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}
@@ -44,7 +46,7 @@ export const revokeListAccess = async (req) => {
 			attributes: ["id", "user_id"], transaction, lock: true,
 		});
 		if (!membership) throw new ApiError(404, "Sharing access is no longer active");
-		await membership.update({ archived_at: new Date() }, { transaction });
+		await membership.update({ archived_at: new Date(), adult_ack_version: null }, { transaction });
 		await Gift.update({ reserved_by_user_id: null, purchased: false }, {
 			where: { list_id: listId, reserved_by_user_id: membership.user_id },
 			transaction, silent: true,
@@ -61,15 +63,22 @@ export const deleteGift = async (req) => {
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found with provided id");
 
-		const gift = await Gift.findByPk(giftId);
-		if (!gift) throw new ApiError(404, "Gift not found with provided id");
+        return await sequelize.transaction(async transaction => {
+            const original = await Gift.findByPk(giftId, { attributes: ["list_id"], transaction });
+            if (!original) throw new ApiError(404, "Gift not found");
+            const list = await List.findByPk(original.list_id, { transaction, lock: transaction.LOCK.SHARE });
+            if (!list) throw new ApiError(404, "Gift not found");
+            const membership = await UserList.findOne({
+                where: { user_id: id, list_id: list.id, archived_at: null }, transaction, lock: true,
+            });
+            if (!membership || membership.role === "viewer") throw new ApiError(403, "Forbidden");
+            if (!list.closed_at || membership.role !== "owner") checkAdultList(list, membership);
 
-		const membership = await UserList.findOne({ where: { user_id: id, list_id: gift.list_id, archived_at: null } });
-		if (!membership || membership.role === "viewer") throw new ApiError(403, "Forbidden");
-
-		await gift.destroy();
-
-		return { status: 200, content: { message: "Gift deleted successfully" } };
+            const gift = await Gift.findByPk(giftId, { transaction, lock: true });
+            if (!gift) throw new ApiError(404, "Gift not found");
+            await gift.destroy({ transaction });
+            return { status: 200, content: { message: "Gift deleted successfully" } };
+        });
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}

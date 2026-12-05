@@ -1,10 +1,16 @@
 import express from 'express';
+import { confirmAdultList } from './api/adultLists.js';
+import { reportList, getReportUpdates, dismissReportUpdate } from './api/listReports.js';
+import { getListAppeal, submitListAppeal, getAppealUpdates, dismissAppealUpdate } from './api/listAppeals.js';
+import { leaveList, listBlockedUsers, blockUser, unblockUser } from './api/sharingSafety.js';
 import { mountAdminRoutes } from './api/admin.js';
+import { mountSelfDeletionRoutes } from './api/selfDeletion.js';
 import { servePhonePreview } from './phonePreview.js';
 import { createServer } from 'http';
 import { getRemovalNotices, dismissRemovalNotice } from './api/removalNotices.js';
 import { cleanDeletedPhotos } from './deletedPhotos.js';
-import { User, connectDB } from './models.js';
+import { User, connectDB, closeDB } from './models.js';
+import { verifyMountedImageStorage } from './imageStorage.js';
 import cors from 'cors';
 import multer from 'multer';
 import { dirname, join } from 'path';
@@ -23,6 +29,8 @@ import { getListInvites, createListInvite, revokeListInvite, acceptListInvite } 
 
 
 const app = express();
+app.disable('x-powered-by');
+app.get('/healthz', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
 const upload = multer({ storage: multer.memoryStorage() });
 const giftPhotoUpload = multer({
     storage: multer.memoryStorage(),
@@ -52,6 +60,8 @@ app.use('/images/profilePic', async (req, res, next) => {
     }
 }, express.static(fileURLToPath(profilePhotoDirectory)));
 const server = createServer(app);
+const phonePreviewDir = USE_SUPABASE_AUTH ? process.env.HINTDROP_PHONE_PREVIEW_DIR : undefined;
+const devLoopback = USE_SUPABASE_AUTH && process.env.HINTDROP_DEV_LOOPBACK === '1' && SERVER_HOST !== '127.0.0.1';
 
 app.use((req, res, next) => {
     console.log(`[${new Date().toLocaleString()}] ${req.method} ${req.path}`);
@@ -60,6 +70,13 @@ app.use((req, res, next) => {
 
 (async () => {
 		try {
+            if (process.env.HINTDROP_REQUIRE_IMAGE_MOUNT === '1') {
+                if (!USE_SUPABASE_AUTH || process.env.DB_SYNC !== 'false' || !process.env.DB_SSL_CA_FILE
+                    || !process.env.DB_HOST || !process.env.DB_USER || !process.env.DB_PASS || !process.env.DB_NAME) {
+                    throw new Error('The backend container requires Supabase, database TLS, and DB_SYNC=false.');
+                }
+                await verifyMountedImageStorage(process.env.HINTDROP_IMAGE_ROOT);
+            }
 			await connectDB();
             if (USE_SUPABASE_AUTH && process.env.SUPABASE_ACCOUNT_DELETE_KEY?.startsWith('sb_secret_')) {
                 const sweep = () => cleanDeletedPhotos().catch(() => console.warn('Could not process deleted photos.'));
@@ -67,8 +84,15 @@ app.use((req, res, next) => {
                 setInterval(sweep, 60_000).unref();
             }
 			server.listen(SERVER_PORT, SERVER_HOST, () => {console.log(`Server running on http://${SERVER_HOST}:${SERVER_PORT}`)});
+            if (devLoopback) {
+                const localServer = createServer(app);
+                localServer.on('error', error => console.warn('Dev API could not listen on localhost:', error.message));
+                localServer.listen(SERVER_PORT, '127.0.0.1');
+            }
 		} catch (error) {
-			console.log(error.message);
+			console.error('Backend startup failed:', error.message);
+			await closeDB().catch(() => {});
+			process.exitCode = 1;
 		}
 })();
 
@@ -78,6 +102,13 @@ if (USE_SUPABASE_AUTH) {
 	app.post('/auth/profile', asyncHandler(createSupabaseProfile));
     app.get('/users/me/removed-lists', requireAuth, asyncHandler(getRemovalNotices));
     app.delete('/users/me/removed-lists/:id', requireAuth, asyncHandler(dismissRemovalNotice));
+    app.get('/users/me/report-updates', requireAuth, asyncHandler((req, res) => getReportUpdates(req, res)));
+    app.delete('/users/me/report-updates/:id', requireAuth, asyncHandler((req, res) => dismissReportUpdate(req, res)));
+    app.get('/users/me/appeal-updates', requireAuth, asyncHandler(getAppealUpdates));
+    app.delete('/users/me/appeal-updates/:id', requireAuth, asyncHandler(dismissAppealUpdate));
+    app.get('/users/me/blocked', requireAuth, asyncHandler((req, res) => listBlockedUsers(req, res)));
+    app.post('/users/me/blocked', requireAuth, asyncHandler((req, res) => blockUser(req, res)));
+    app.delete('/users/me/blocked/:userId', requireAuth, asyncHandler((req, res) => unblockUser(req, res)));
 } else {
 	app.post('/auth/register', asyncHandler(register));
 	app.post('/auth/login', asyncHandler(login));
@@ -105,6 +136,13 @@ app.get('/lists', requireAuth, asyncHandler(getLists));
 app.post('/lists', requireAuth, asyncHandler(createList));
 
 app.get('/lists/:listId', requireAuth, asyncHandler(getList));
+if (USE_SUPABASE_AUTH) {
+    app.post('/lists/:listId/report', requireAuth, asyncHandler((req, res) => reportList(req, res)));
+    app.delete('/lists/:listId/membership', requireAuth, asyncHandler((req, res) => leaveList(req, res)));
+    app.get('/lists/:listId/appeal', requireAuth, asyncHandler(getListAppeal));
+    app.post('/lists/:listId/appeal', requireAuth, asyncHandler((req, res) => submitListAppeal(req, res)));
+}
+app.post('/lists/:listId/confirm-adult', requireAuth, asyncHandler(confirmAdultList));
 
 app.patch('/lists/:listId', requireAuth, asyncHandler(updateList));
 app.patch('/lists/:listId/pin', requireAuth, asyncHandler(setListPin));
@@ -136,6 +174,12 @@ app.patch('/gifts/:giftId/reserve', requireAuth, asyncHandler(reserveGift));
 app.patch('/gifts/:giftId/unreserve', requireAuth, asyncHandler(unreserveGift));
 app.patch('/gifts/:giftId/purchase', requireAuth, asyncHandler(setGiftPurchased));
 
+if (USE_SUPABASE_AUTH) mountSelfDeletionRoutes(app, {
+    requireAuth, enabled: process.env.HINTDROP_SELF_DELETION === 'true',
+    superadminId: process.env.HINTDROP_SUPERADMIN_AUTH_ID,
+    deleteKey: process.env.SUPABASE_ACCOUNT_DELETE_KEY,
+});
+
 // Dashboard endpoints are off unless the Supabase backend has a configured owner.
 if (USE_SUPABASE_AUTH) mountAdminRoutes(app, {
     superadminId: process.env.HINTDROP_SUPERADMIN_AUTH_ID,
@@ -143,8 +187,10 @@ if (USE_SUPABASE_AUTH) mountAdminRoutes(app, {
 });
 
 // Exported web preview only. Do not serve the checkout or Metro over Tailscale.
-if (USE_SUPABASE_AUTH && SERVER_HOST === '127.0.0.1' && process.env.HINTDROP_PHONE_PREVIEW_DIR) {
-    servePhonePreview(app, process.env.HINTDROP_PHONE_PREVIEW_DIR);
+if (phonePreviewDir && (SERVER_HOST === '127.0.0.1' || devLoopback)) {
+    const preview = express.Router();
+    servePhonePreview(preview, phonePreviewDir);
+    app.use((req, res, next) => req.socket.localAddress === '127.0.0.1' ? preview(req, res, next) : next());
 }
 
 app.use((error, _req, res, next) => {

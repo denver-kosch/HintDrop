@@ -11,6 +11,9 @@ import PFPModal from '../components/modals/editPfpModal';
 import EditProfileModal from '../components/modals/editProfileModal';
 import NotificationsModal from '@/components/modals/notificationsModal';
 import PasswordModal from '@/components/modals/editPasswordModal';
+import EmailPasswordModal from '@/components/modals/emailPasswordModal';
+import DeleteAccountModal from '@/components/modals/deleteAccountModal';
+import BlockedUsersModal from '@/components/modals/blockedUsersModal';
 import { applyProfile, logout as lo } from '@/services/storeFuncs';
 import { useProfile, useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
@@ -28,6 +31,9 @@ const ProfilePage = () => {
 	const [sharedListsCount, setSharedListsCount] = useState(0);
 	const [notificationsModalVisible, setNotificationsModalVisible] = useState(false);
 	const [passwordModalVisible, setPasswordModalVisible] = useState(false);
+	const [deleteAccountVisible, setDeleteAccountVisible] = useState(false);
+	const [blockedUsersVisible, setBlockedUsersVisible] = useState(false);
+	const [canDeleteAccount, setCanDeleteAccount] = useState(false);
 	
 
 	const logout = async () => {
@@ -54,11 +60,19 @@ const ProfilePage = () => {
 		useCallback(() => {
 			if (token) {
 				fetchProfile();
+				if (supabase) {
+					const controller = new AbortController();
+					apiCall<{ available: boolean }>('users/me/deletion', { signal: controller.signal })
+						.then(({ available }) => { if (!controller.signal.aborted) setCanDeleteAccount(available); })
+						.catch(() => { if (!controller.signal.aborted) setCanDeleteAccount(false); });
+					return () => controller.abort();
+				}
 				return;
 			}
 			lo();
 			setOwnedListsCount(0);
 			setSharedListsCount(0);
+			setCanDeleteAccount(false);
 			navigation.navigate("Main", { screen: "Home" });
 		}, [token, navigation])
 	);
@@ -75,7 +89,11 @@ const ProfilePage = () => {
 		{ label: 'Edit profile', glyph: 'pencil', onPress: () => setEditModalVisible(true) },
 		{ label: 'Notification settings', glyph: 'bell', onPress: () => setNotificationsModalVisible(true) },
 	];
-	if (!supabase) settings.push({ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) });
+	if (supabase) settings.push(
+		{ label: 'Email password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) },
+		{ label: 'Blocked users', glyph: 'lock', onPress: () => setBlockedUsersVisible(true) },
+	);
+	else settings.push({ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) });
 	const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ');
 	const initials = ([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || profile.username?.slice(0, 2) || '?').toUpperCase();
 	
@@ -127,6 +145,11 @@ const ProfilePage = () => {
 							<ForwardIcon color={styles.profileHandle.color} size={17} />
 						</TouchableOpacity>
 					</View>
+					{canDeleteAccount && profile.username ? (
+						<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setDeleteAccountVisible(true)}>
+							<Text style={styles.signOutText}>Delete account</Text>
+						</TouchableOpacity>
+					) : null}
 					<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={logout}>
 						<Text style={styles.signOutText}>Log out</Text>
 					</TouchableOpacity>
@@ -134,7 +157,16 @@ const ProfilePage = () => {
 				<PFPModal visible={pfpMdalVisible} onClose={() => setPfpModalVisible(false)} fetchProfile={fetchProfile} />
 				<EditProfileModal visible={editModalVisible} onClose={() => setEditModalVisible(false)} profile={profile} fetchProfile={fetchProfile} />
 				<NotificationsModal visible={notificationsModalVisible} onClose={() => setNotificationsModalVisible(false)} />
-				<PasswordModal visible={passwordModalVisible} onClose={() => setPasswordModalVisible(false)} />
+				{passwordModalVisible && (supabase ? <EmailPasswordModal onClose={() => setPasswordModalVisible(false)} />
+					: <PasswordModal visible onClose={() => setPasswordModalVisible(false)} />)}
+				{blockedUsersVisible ? <BlockedUsersModal onClose={() => setBlockedUsersVisible(false)} /> : null}
+				{deleteAccountVisible && profile.username ? <DeleteAccountModal username={profile.username}
+					onClose={() => setDeleteAccountVisible(false)} onDeleted={() => {
+						setDeleteAccountVisible(false);
+						lo();
+						void supabase?.auth.signOut({ scope: 'local' });
+						navigation.navigate('Main', { screen: 'Home' });
+					}} /> : null}
 			</ScrollView>
 		</SafeAreaView>
 	);

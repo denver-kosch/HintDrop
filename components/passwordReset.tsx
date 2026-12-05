@@ -1,18 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { prepareAuthPkce } from '@/services/authPkce';
-import { createPasswordRecoveryClient } from '@/services/supabaseClient';
-import { useLoginStyles } from '@/styles';
+import { createTemporaryAuthClient } from '@/services/supabaseClient';
+import { verifyNewPassword } from '@/services/verifyPassword';
+import { useListModalStyles, useLoginStyles } from '@/styles';
+
+export type PasswordSaveResult = 'verified' | 'unverified';
 
 type PasswordResetProps = {
     initialEmail: string;
-    backToLogin: (email: string, reset?: boolean) => void;
+    account?: { id: string; email: string };
+    backToLogin: (email: string, result?: PasswordSaveResult) => void;
 };
 
-export default function PasswordReset({ initialEmail, backToLogin }: PasswordResetProps) {
+export default function PasswordReset({ initialEmail, account, backToLogin }: PasswordResetProps) {
     const styles = useLoginStyles();
-    const [recovery] = useState(createPasswordRecoveryClient);
-    const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
+    const modalStyles = useListModalStyles();
+    const [recovery] = useState(createTemporaryAuthClient);
+    const verifiedId = useRef<string | undefined>(undefined);
+    const [result, setResult] = useState<PasswordSaveResult>();
+    const [step, setStep] = useState<'email' | 'code' | 'password' | 'done'>('email');
     const [email, setEmail] = useState(initialEmail);
     const [code, setCode] = useState('');
     const [password, setPassword] = useState('');
@@ -34,13 +40,14 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
 
         setBusy(true);
         try {
-            await prepareAuthPkce();
             const { error } = await recovery.auth.resetPasswordForEmail(address);
-            if (error && error.code !== 'over_email_send_rate_limit') throw error;
+            const rateLimited = error?.status === 429 || error?.code === 'over_email_send_rate_limit';
+            if (error && !rateLimited) throw error;
             setEmail(address);
             setCode('');
-            setResent(step === 'code');
+            setResent(step === 'code' || rateLimited);
             setStep('code');
+            if (rateLimited) setError('You can use your latest code, or wait a minute before requesting another.');
         } catch {
             setError('Could not request a reset code. Try again shortly.');
         } finally {
@@ -59,10 +66,16 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
         setBusy(true);
         try {
             const { data, error } = await recovery.auth.verifyOtp({ email, token: code, type: 'recovery' });
-            if (error || !data.session) {
+            if (error || !data.session || !data.user) {
                 setError('Could not verify that code. Check your latest email or request a new code.');
                 return;
             }
+            if (account && data.user.id !== account.id) {
+                void recovery.auth.signOut({ scope: 'local' }).catch(() => {});
+                setError('That code is not for the account you are signed into.');
+                return;
+            }
+            verifiedId.current = data.user.id;
             setCode('');
             setStep('password');
         } catch {
@@ -73,7 +86,7 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
     };
 
     const savePassword = async () => {
-        if (!recovery || busy) return;
+        if (!recovery || busy || !verifiedId.current) return;
         setError('');
         if (password.length < 8) {
             setError('Use at least 8 characters for your password.');
@@ -86,11 +99,23 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
 
         setBusy(true);
         try {
-            const { error } = await recovery.auth.updateUser({ password });
+            const userId = verifiedId.current;
+            const { data, error } = await recovery.auth.updateUser({ password });
             if (error) throw error;
+            const checker = createTemporaryAuthClient();
+            const verified = Boolean(checker && data.user?.id === userId
+                && await verifyNewPassword(checker.auth, email, password, userId));
+            if (checker && data.user?.id !== userId) checker.auth.dispose();
+            const outcome = verified ? 'verified' : 'unverified';
             setPassword('');
             setConfirmPassword('');
-            close(true);
+            void recovery.auth.signOut({ scope: 'local' }).catch(() => {});
+            if (account) {
+                setResult(outcome);
+                setStep('done');
+            } else {
+                backToLogin(email, outcome);
+            }
         } catch (error) {
             setError(error instanceof Error ? error.message : 'Could not save your password. Try again.');
         } finally {
@@ -98,23 +123,25 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
         }
     };
 
-    const close = (reset = false) => {
+    const close = () => {
         if (step === 'password') {
             // This client never persists its session or signs in the main app.
             void recovery?.auth.signOut({ scope: 'local' }).catch(() => {});
         }
-        backToLogin(email, reset);
+        backToLogin(email);
     };
 
     return (
-        <View style={styles.form}>
+        <View style={account ? modalStyles.actions : styles.form}>
             {step === 'email' ? (
                 <>
-                    <View style={styles.field}>
-                        <Text style={styles.text}>Email</Text>
-                        <TextInput accessibilityLabel="Email" style={styles.input} value={email} onChangeText={setEmail}
-                            keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} editable={!busy} />
-                    </View>
+                    {account ? <Text style={styles.text}>We’ll send a code to your sign-in email: {email}</Text> : (
+                        <View style={styles.field}>
+                            <Text style={styles.text}>Email</Text>
+                            <TextInput accessibilityLabel="Email" style={styles.input} value={email} onChangeText={setEmail}
+                                keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} editable={!busy} />
+                        </View>
+                    )}
                     <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={sendCode} disabled={busy}>
                         <Text style={styles.buttonText}>{busy ? 'Please wait…' : 'Send reset code'}</Text>
                     </TouchableOpacity>
@@ -136,12 +163,12 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
                     <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={sendCode} disabled={busy}>
                         <Text style={styles.secondaryButtonText}>Resend code</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} disabled={busy}
+                    {!account ? <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} disabled={busy}
                         onPress={() => { setCode(''); setError(''); setStep('email'); }}>
                         <Text style={styles.secondaryButtonText}>Use a different email</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity> : null}
                 </>
-            ) : (
+            ) : step === 'password' ? (
                 <>
                     <View style={styles.field}>
                         <Text style={styles.text}>New password (at least 8 characters)</Text>
@@ -157,10 +184,12 @@ export default function PasswordReset({ initialEmail, backToLogin }: PasswordRes
                         <Text style={styles.buttonText}>{busy ? 'Please wait…' : 'Save new password'}</Text>
                     </TouchableOpacity>
                 </>
-            )}
+            ) : <Text accessibilityLiveRegion="polite" style={styles.text}>{result === 'verified'
+                ? 'Password saved and verified. You can sign in with your email and password or keep using Google.'
+                : 'Password saved, but we couldn’t verify email sign-in. Try it in a private window before signing out of Google.'}</Text>}
             {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
             <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => close()} disabled={busy}>
-                <Text style={styles.secondaryButtonText}>Back to log in</Text>
+                <Text style={styles.secondaryButtonText}>{account ? step === 'done' ? 'Done' : 'Cancel' : 'Back to log in'}</Text>
             </TouchableOpacity>
         </View>
     );

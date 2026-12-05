@@ -9,15 +9,17 @@ const EditListModal = ({ list, onClose, onSaved }: EditListModalProps) => {
     const styles = useListModalStyles();
     const [name, setName] = useState(list.name ?? '');
     const [description, setDescription] = useState(list.description ?? '');
+    const [adult, setAdult] = useState(list.adult_by_owner === true);
     const [shareable, setShareable] = useState(list.is_shareable === true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const submitting = useRef(false);
 
-    const changes: Partial<Pick<List, 'name' | 'description' | 'is_shareable'>> = {};
+    const changes: Partial<Pick<List, 'name' | 'description' | 'is_shareable' | 'adult_by_owner'>> = {};
     if (name.trim() !== (list.name ?? '').trim()) changes.name = name.trim();
     if (description.trim() !== (list.description ?? '').trim()) changes.description = description.trim();
     if (shareable !== (list.is_shareable === true)) changes.is_shareable = shareable;
+    if (adult !== (list.adult_by_owner === true)) changes.adult_by_owner = adult;
     const canSave = Boolean(name.trim()) && Object.keys(changes).length > 0 && !saving;
 
     const cancel = () => {
@@ -71,6 +73,17 @@ const EditListModal = ({ list, onClose, onSaved }: EditListModalProps) => {
                     trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }}
                     thumbColor={styles.switchThumb.color}
                 />
+            </View>
+
+            <View style={styles.dialogPrivacy}>
+                <View style={styles.privacyText}>
+                    <Text style={styles.label}>Mark list 18+</Text>
+                    <Text style={styles.hint}>{list.adult_by_staff
+                        ? 'Staff also marked this list 18+. Turning off your flag will not remove theirs.'
+                        : 'Shared recipients must confirm they are 18 or older before seeing the list.'}</Text>
+                </View>
+                <Switch accessibilityLabel="Mark list 18+" value={adult} onValueChange={setAdult} disabled={saving}
+                    trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }} />
             </View>
 
             {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}

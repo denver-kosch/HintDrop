@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/package.json
+!backend/package-lock.json
+!backend/*.js
+!backend/api/
+!backend/api/*.js
+!backend/public/
+!backend/public/images/
+!backend/public/images/profilePic/
+!backend/public/images/profilePic/placeholder.png

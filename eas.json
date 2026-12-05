@@ -1,0 +1,21 @@
+{
+  "cli": {
+    "version": ">= 20.5.1",
+    "appVersionSource": "remote",
+    "requireCommit": true
+  },
+  "build": {
+    "testflight": {
+      "distribution": "store",
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "HINTDROP_BUILD_CHANNEL": "testflight",
+        "EXPO_PUBLIC_HINTDROP_EMAIL_ONLY": "1"
+      }
+    }
+  },
+  "submit": {
+    "testflight": {}
+  }
+}

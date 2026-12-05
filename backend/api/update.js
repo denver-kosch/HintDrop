@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import { sequelize, User, List, Gift, UserList } from "../models.js";
+import { checkAdultList, checkListOpen, setAdultFlag } from "./adultLists.js";
 import { ApiError } from "../functions.js";
 import sharp from "sharp";
 import { mkdir, rm, writeFile } from "node:fs/promises";
@@ -60,37 +61,35 @@ export const updateUser = async (req) => {
 };
 
 export const updateList = async (req) => {
-	const { name, description, isShareable } = req.body;
-	const { listId } = req.params;
-	const id = req.user.id;
+    const { name, description, isShareable, adult_by_owner } = req.body;
+    const { listId } = req.params;
 
-	try {
-		if (!listId) throw new ApiError(400, "No list id provided");
+    if (!/^\d+$/.test(listId ?? '')) throw new ApiError(400, "Invalid list ID");
+    return sequelize.transaction(async transaction => {
+        const list = await List.findByPk(listId, { transaction, lock: true });
+        const membership = await UserList.findOne({
+            where: { user_id: req.user.id, list_id: listId, role: "owner", archived_at: null },
+            transaction,
+        });
+        if (!list || !membership) throw new ApiError(404, "List not found or you do not have permission to edit this list");
+        checkListOpen(list);
 
-		const membership = await UserList.findOne ({ where: { user_id: id, list_id: listId, role: "owner", archived_at: null}, include: { model: List, as: "list" } })
-		if (!membership) throw new ApiError(404, "List not found or you do not have permission to edit this list");
+        if (name !== undefined) {
+            if (typeof name !== "string" || !name.trim()) throw new ApiError(400, "Name cannot be empty");
+            const trimmed = name.trim();
+            if (trimmed.length > 255) throw new ApiError(400, "Name cannot exceed 255 characters");
+            list.name = trimmed;
+        }
+        if (description !== undefined) {
+            if (description !== null && typeof description !== "string") throw new ApiError(400, "Description must be text");
+            list.description = description?.trim() || null;
+        }
+        if (isShareable != null) list.is_shareable = parseBoolean(isShareable);
+        if (adult_by_owner !== undefined) setAdultFlag(list, "adult_by_owner", adult_by_owner);
 
-		const list = membership.list;
-		if (name !== undefined) {
-			if (typeof name !== "string" || !name.trim()) throw new ApiError(400, "Name cannot be empty");
-			const trimmed = name.trim();
-			if (trimmed.length > 255) throw new ApiError(400, "Name cannot exceed 255 characters");
-			list.name = trimmed;
-		}
-
-		if (description !== undefined) {
-			if (typeof description !== "string") throw new ApiError(400, "Description must be text");
-			list.description = description.trim();
-		}
-
-		if (![null, undefined].includes(isShareable)) list.is_shareable = parseBoolean(isShareable);
-
-		await list.save();
-
-		return {status: 200};
-	} catch (error) {
-		throw error instanceof ApiError ? error : new ApiError(500, error.message);
-	}
+        await list.save({ transaction });
+        return { status: 200 };
+    });
 };
 
 export const setListPin = async (req) => {
@@ -98,12 +97,17 @@ export const setListPin = async (req) => {
 	const { pinned } = req.body;
 	if (!/^\d+$/.test(listId) || typeof pinned !== "boolean") throw new ApiError(400, "Invalid pin request");
 
-	const pinnedAt = pinned ? new Date() : null;
-	const [updated] = await UserList.update({ pinned_at: pinnedAt }, {
-		where: { list_id: listId, user_id: req.user.id, archived_at: null },
-	});
-	if (!updated) throw new ApiError(404, "List not found or access denied");
-	return { status: 200, content: { pinned_at: pinnedAt } };
+    return sequelize.transaction(async transaction => {
+        const list = await List.findByPk(listId, { transaction, lock: transaction.LOCK.SHARE });
+        const membership = await UserList.findOne({
+            where: { list_id: listId, user_id: req.user.id, archived_at: null }, transaction, lock: true,
+        });
+        if (!list || !membership) throw new ApiError(404, "List not found or access denied");
+        checkListOpen(list);
+        const pinnedAt = pinned ? new Date() : null;
+        await membership.update({ pinned_at: pinnedAt }, { transaction });
+        return { status: 200, content: { pinned_at: pinnedAt } };
+    });
 };
 
 const readGiftDetails = req => {
@@ -149,14 +153,19 @@ export const updateGift = async req => {
 
 	try {
 		await sequelize.transaction(async transaction => {
-			const gift = await Gift.findByPk(giftId, { transaction, lock: true });
-			if (!gift) throw new ApiError(404, "Gift not found");
+            const original = await Gift.findByPk(giftId, { attributes: ["list_id"], transaction });
+            if (!original) throw new ApiError(404, "Gift not found");
+            const list = await List.findByPk(original.list_id, { transaction, lock: transaction.LOCK.SHARE });
+            if (!list) throw new ApiError(404, "Gift not found");
+            const access = await UserList.findOne({
+                where: { list_id: list.id, user_id: id, role: { [Op.in]: ["owner", "editor"] }, archived_at: null },
+                transaction, lock: true,
+            });
+            if (!access) throw new ApiError(403, "Not permitted to update gift");
+            checkAdultList(list, access);
 
-			const access = await UserList.count({
-				where: { list_id: gift.list_id, user_id: id, role: { [Op.in]: ["owner", "editor"] }, archived_at: null },
-				transaction,
-			});
-			if (!access) throw new ApiError(403, "Not permitted to update gift");
+            const gift = await Gift.findByPk(giftId, { transaction, lock: true });
+            if (!gift) throw new ApiError(404, "Gift not found");
 
 			if (name !== undefined) {
 				if (typeof name !== "string" || !name.trim() || name.trim().length > 255) throw new ApiError(400, "Enter a gift name up to 255 characters");
@@ -260,12 +269,15 @@ const withReservationAccess = (req, action) => {
 	return sequelize.transaction(async transaction => {
 		const record = await Gift.findByPk(giftId, { attributes: ["list_id"], transaction });
 		if (!record) throw new ApiError(404, "Gift not found");
-		// Revocation locks the membership before updating gifts, too.
+        const list = await List.findByPk(record.list_id, { transaction, lock: transaction.LOCK.SHARE });
+        if (!list) throw new ApiError(404, "Gift not found");
+        // Revocation locks the membership before updating gifts, too.
 		const access = await UserList.findOne({
 			where: { list_id: record.list_id, user_id: id, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null },
-			attributes: ["id"], transaction, lock: true,
+			attributes: ["id", "role", "adult_ack_version"], transaction, lock: { level: "UPDATE", of: UserList },
 		});
 		if (!access) throw new ApiError(403, "Not permitted to reserve gifts on this list");
+        checkAdultList(list, access);
 
 		const gift = await Gift.findByPk(giftId, {
 			attributes: ["id", "reserved_by_user_id", "purchased"], transaction, lock: true,

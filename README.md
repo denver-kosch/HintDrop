@@ -14,7 +14,7 @@ Run `pnpm test:supabase`. It starts a temporary Express instance on localhost, t
 
 ## Try the Supabase email login
 
-With the same local-only test configuration, run `pnpm dev:supabase --web` for a browser test on your Mac, or `pnpm dev:supabase --ios` for the iOS simulator. The dev API only listens on localhost. With Tailscale connected, the web command also makes a private HTTPS phone preview (see below). This does not change `pnpm all`.
+With the same local-only test configuration, run `pnpm dev:supabase --web` for a browser test on your Mac, or `pnpm dev:supabase --ios` for the iOS simulator. Expo and the dev API use the Mac’s LAN IP by default. Use this only on a trusted network. With Tailscale connected, the web command also makes a private HTTPS phone preview (see below). This does not change `pnpm all`.
 
 For an admin-created test account, go to **Authentication → Users → Add user → Create new user** in HintDrop Dev and select **Auto Confirm User**. For self-service signup, set up email delivery first.
 
@@ -31,7 +31,7 @@ For an admin-created test account, go to **Authentication → Users → Add user
 2. Run `pnpm dev:supabase --web` and open **Forgot password?** from Login. Use an existing disposable email account you control. Enter the emailed code, choose a new password, then log in. Confirm the old password no longer works and the new one opens the same profile.
 3. To test from an invitation, start in a signed-out private browser window from a fresh invite link. Reset, log in with the new password, and check that **Accept invite** is still available.
 
-The reset uses a temporary session for changing the password. It never signs the user into HintDrop automatically.
+The reset uses a temporary session for changing the password and verifies the new credentials in a separate session. It never signs the user into HintDrop automatically. For a Google-linked account, sign in with Google and open **Profile → Email password**. Enter the code mailed to the account’s verified sign-in email to add or update its password. This does not create another account or remove Google sign-in.
 
 ## Try Google sign-in
 
@@ -55,7 +55,7 @@ The Google logo is a placeholder in Expo Go. Use the web preview for real Google
 
 Connect Tailscale on your Mac and phone. Run `pnpm dev:supabase --web` and open the **Phone preview** HTTPS URL printed in the terminal on your phone. If Tailscale asks you to enable Serve or HTTPS, follow its setup prompt. Add that exact HTTPS URL (including port and trailing slash) to the dev project's Supabase **Redirect URLs** for Google sign-in. Do not change the Google OAuth callback.
 
-The phone gets a snapshot at startup rather than direct access to Metro. Restart the command to pick up code changes on your phone. The Mac's localhost preview still reloads live. Ctrl+C closes both. Use `pnpm dev:supabase --web --local-only` when you don't want a phone preview.
+The phone gets a snapshot at startup rather than direct access to Metro. Restart the command to pick up code changes on your phone. The Mac’s LAN preview still reloads live. On the Mac, use `http://localhost:8082/` for Google sign-in; on a phone, use the private HTTPS preview for Google sign-in. Ctrl+C closes both. Use `pnpm dev:supabase --web --local-only` when you don't want a phone preview.
 
 ## Test invitations and purchases
 
@@ -79,6 +79,40 @@ On the shopper account, reserve a gift, then use **Mark as purchased** in **Your
 
 7. Regular admins can **Request deletion** for an ordinary account and must provide a reason. Only one request can be waiting for review per target account, but an admin can request deletion for several different accounts. The superadmin opens **Requests** to review the reason and deletion impact. **Dismiss request** leaves the account unchanged. **Approve and delete account** still requires the exact username and the configured deletion key. Reasons are removed from the queue when resolved; actions remain in **Activity**.
 
+## Test a shared 18+ list
+
+Apply `20261205163000_add_adult_list_flags.sql` in HintDrop Dev before restarting. The local backend applies the same columns when it starts with database sync enabled.
+
+- Turn on **Mark list 18+** while creating or editing a list. Owners can still work on their list normally. In a second account, a shared or invited recipient sees **18+ list**, not the title or gifts, until selecting **I'm 18 or older**. Gift details, photos, and reservations use the same check.
+- In the admin dashboard, open **List safety** and search by the owner's exact username or the list ID, then select **Review contents**. Admins can review lists open to sharing or with an active recipient; only the superadmin can review completely private lists. Gift photos only load when opened, and reservation and purchase details are hidden. A staff flag stays in effect if the owner turns their own off. Changing either flag invalidates previous confirmations.
+
+### Send a wishlist outside HintDrop
+
+On a list you own, open **Share → Export wishlist**. Preview a plain-text copy, then share through the phone or copy it to paste into a message. A recipient can read it on Android, iPhone, or the web without a HintDrop account. The copy includes gift names, prices, quantities, and product links where available. Notes are optional. It never includes reservations, purchase status, or an invite. Copies are not live or revocable; owner or staff 18+ flags require an explicit adults-only acknowledgment and add a warning to the copy. Closed lists cannot be exported.
+
+### List reports, appeals, and sharing safety (Supabase)
+
+Apply `20261205173000_add_list_reports.sql` if it is not already installed, then apply these files from `supabase/migrations/` in order:
+
+1. `20261205180000_add_user_blocks.sql`
+2. `20261205181000_add_report_decisions.sql`
+3. `20261205182000_add_list_appeals.sql`
+
+Restart the Supabase backend. Shared-list recipients can report the list or use **Sharing options → Leave list**. They can also block its owner after opening the list, or manage blocks by username under **Profile → Blocked users**. Leaving releases reservations on that list. Blocking ends existing mutual shares, releases reservations on those lists, and prevents future shares or invite joins in either direction. Unblocking does not restore removed access.
+
+In **/admin/ → List safety**, staff can open pending reports, inspect current list contents, and dismiss the report or close the list. Regular admins cannot review their own reports; the superadmin can. The reporter receives a private decision update on Home. Closing hides the list from recipients and revokes unused invite links but preserves its contents and existing memberships. The owner can inspect the closed list, remove individual gifts, and submit an appeal. Staff can reopen it or keep it closed; owners cannot review their own appeals. Reopening restores visibility to recipients whose access is still active. The owner receives the appeal decision on Home.
+
+### Self-service account deletion (Supabase)
+
+1. Apply `supabase/migrations/20261205170000_allow_self_account_deletion.sql` after the previous migrations.
+2. In Supabase **Authentication → Email Templates → Magic link or OTP**, set the subject to **Your HintDrop verification code** and paste `supabase/templates/email-verification.html`. Use the code template, not a clickable sign-in link. No changes are needed to the signup or password-reset templates.
+3. With the server-only account deletion key and superadmin already configured, set `HINTDROP_SELF_DELETION=true` in the ignored `.env.supabase.test.local`. Restart `pnpm dev:supabase --web`.
+4. Sign in with a disposable, non-admin account. Open **Profile → Delete account**. It requires the account's exact username and a one-time code sent to its verified sign-in email. A Google-created account does not need a password. Deletion removes the account, owned lists and gifts, and releases its reservations on other lists. Shared recipients receive a generic removal notice. Staff accounts cannot use this flow while they retain staff access.
+
+The local-login fallback and the current Expo Go dev launcher do not enable self-service deletion. A deployed Supabase-backed app can enable it with the same backend settings.
+
+- This is a manual flag with recipient self-confirmation. HintDrop does not collect or verify a birth date for this check.
+
 ## Where things live
 
 - `app/`: Screens. `app/_layout.tsx` defines the navigators and routes.
@@ -88,3 +122,11 @@ On the shopper account, reserve a gift, then use **Mark as purchased** in **Your
 - `backend/api/`: Express handlers. `backend/models.js` defines the Sequelize models, and `backend/migrations/` contains database repairs.
 
 For a quick type check, run `pnpm exec tsc --noEmit`.
+
+## Deploy the backend on TrueNAS
+
+See the [TrueNAS deployment guide](deploy/truenas/README.md) for the image, Supabase configuration, and persistent photo dataset.
+
+## iPhone beta
+
+See the [HintDrop TestFlight checklist](docs/testflight.md) for the first signed build and external beta.

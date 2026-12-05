@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ListModalFrame from '@/components/modals/listModalFrame';
 import InviteLinksCard from '@/components/modals/inviteLinksCard';
+import ExportWishlist from '@/components/modals/exportWishlist';
 import apiCall from '@/services/apiCall';
 import { useListModalStyles } from '@/styles';
 import type { ShareListModalProps } from '@/types';
@@ -14,6 +15,7 @@ type Member = { id: number; username: string; role: 'viewer' | 'editor' };
 const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     const styles = useListModalStyles();
     const [search, setSearch] = useState('');
+    const [exporting, setExporting] = useState(false);
     const [result, setResult] = useState<SearchState>();
     const [retry, setRetry] = useState(0);
     const [selected, setSelected] = useState<Recipient>();
@@ -283,27 +285,41 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
 
     const showPeopleWithAccess = Boolean(sharedWith) || (!selected && (!query || !allowed));
     return (
-        <ListModalFrame title="Share list" glyph="share" subtitle={list.name} onClose={close}>
-            {removeTarget ? renderRemoveConfirmation() : (
-                <>
-                    {showPeopleWithAccess ? renderPeopleWithAccess() : null}
-                    {!selected && !query ? <InviteLinksCard listId={list.id} allowed={allowed} /> : null}
-                    {renderSharing()}
-                    {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
-                    <View style={styles.actions}>
-                        {allowed && !sharedWith ? (
-                            <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !selected || sharing, busy: sharing }}
-                                disabled={!selected || sharing} style={[styles.dialogButton, (!selected || sharing) && styles.disabled]} onPress={share}>
-                                <Text style={styles.buttonText}>{sharing ? 'Sharing…' : 'Share list'}</Text>
-                            </TouchableOpacity>
-                        ) : null}
-                        <TouchableOpacity accessibilityRole="button" disabled={sharing} accessibilityState={{ disabled: sharing }}
-                            onPress={close} style={[sharedWith ? styles.dialogButton : styles.secondaryButton, sharing && styles.disabled]}>
-                            <Text style={sharedWith ? styles.buttonText : styles.secondaryButtonText}>{sharedWith ? 'Done' : allowed ? 'Cancel' : 'Close'}</Text>
+        <ListModalFrame title={exporting ? 'Export wishlist' : 'Share list'} glyph="share" subtitle={list.name} onClose={close}>
+            {exporting ? <ExportWishlist listId={list.id} onBack={() => setExporting(false)} /> : <>
+                {!removeTarget && !selected && !query ? (
+                    <View style={styles.recipientInfo}>
+                        <Text accessibilityRole="header" style={styles.label}>Send to someone without HintDrop</Text>
+                        <Text style={styles.hint}>Send the wishlist as text. They won't need an invite, an account, or an iPhone.</Text>
+                        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setExporting(true)}>
+                            <Text style={styles.secondaryButtonText}>Export wishlist</Text>
                         </TouchableOpacity>
                     </View>
-                </>
-            )}
+                ) : null}
+                {list.is_adult ? <View style={styles.dialogPrivacy}>
+                    <Text style={styles.hint}>18+ list. Only share it with adults. Recipients must confirm their age before seeing it.</Text>
+                </View> : null}
+                {removeTarget ? renderRemoveConfirmation() : (
+                    <>
+                        {showPeopleWithAccess ? renderPeopleWithAccess() : null}
+                        {!selected && !query ? <InviteLinksCard listId={list.id} allowed={allowed} /> : null}
+                        {renderSharing()}
+                        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+                        <View style={styles.actions}>
+                            {allowed && !sharedWith ? (
+                                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !selected || sharing, busy: sharing }}
+                                    disabled={!selected || sharing} style={[styles.dialogButton, (!selected || sharing) && styles.disabled]} onPress={share}>
+                                    <Text style={styles.buttonText}>{sharing ? 'Sharing…' : 'Share list'}</Text>
+                                </TouchableOpacity>
+                            ) : null}
+                            <TouchableOpacity accessibilityRole="button" disabled={sharing} accessibilityState={{ disabled: sharing }}
+                                onPress={close} style={[sharedWith ? styles.dialogButton : styles.secondaryButton, sharing && styles.disabled]}>
+                                <Text style={sharedWith ? styles.buttonText : styles.secondaryButtonText}>{sharedWith ? 'Done' : allowed ? 'Cancel' : 'Close'}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </>
+                )}
+            </>}
         </ListModalFrame>
     );
 };

@@ -30,5 +30,5 @@ export const asyncHandler = fn => (req, res, next) => Promise.resolve(fn(req, re
 
 export const makeBackendUrl = (path) => {
     const file = path.startsWith('/') ? path : '/' + path;
-    return process.env.HINTDROP_PHONE_PREVIEW_DIR || process.env.HINTDROP_PHONE_API_URL ? file : `http://${SERVER_HOST}:${SERVER_PORT}${file}`;
+    return process.env.NODE_ENV === 'production' || process.env.HINTDROP_PHONE_PREVIEW_DIR || process.env.HINTDROP_PHONE_API_URL || process.env.HINTDROP_DEV_LOOPBACK === '1' ? file : `http://${SERVER_HOST}:${SERVER_PORT}${file}`;
 };

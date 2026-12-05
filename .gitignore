@@ -48,4 +48,6 @@ expo-env.d.ts
 
 # Backend public files
 backend/public/images/**/*
+!backend/public/images/profilePic/
 !backend/public/images/profilePic/placeholder.png
+**/backend.env

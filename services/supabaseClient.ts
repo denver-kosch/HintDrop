@@ -14,15 +14,16 @@ export const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, s
     },
 }) : null;
 
-let recoveryClientCount = 0;
+let temporaryClientCount = 0;
 
-// Recovery proves email ownership without signing in the main app or storing a session.
-export const createPasswordRecoveryClient = () => supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, {
+// Email codes and password checks never sign in the main app or persist a session.
+export const createTemporaryAuthClient = () => supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, {
     auth: {
-        storageKey: 'hintdrop-password-recovery-' + ++recoveryClientCount,
+        storageKey: 'hintdrop-temporary-auth-' + ++temporaryClientCount,
         persistSession: false,
         autoRefreshToken: false,
         detectSessionInUrl: false,
-        flowType: 'pkce',
+        // The reset template contains a typed code, not a PKCE redirect link.
+        flowType: 'implicit',
     },
 }) : null;

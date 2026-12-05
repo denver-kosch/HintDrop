@@ -30,6 +30,9 @@ const syncDB = async () => {
 	if (!USE_SUPABASE_AUTH) {
 		const migration = new URL("./migrations/20261204_add_gift_purchase_status.sql", import.meta.url);
 		await sequelize.query(readFileSync(migration, "utf8"));
+        const adultLists = new URL("../supabase/migrations/20261205163000_add_adult_list_flags.sql", import.meta.url);
+        await sequelize.query(readFileSync(adultLists, "utf8"));
+        await sequelize.query("alter table public.lists add column if not exists closed_at timestamptz");
 	}
 	console.log('Database synchronized.');
 }
@@ -127,6 +130,10 @@ export const List = sequelize.define('List', {
 		type: DataTypes.TEXT,
 		allowNull: true
 	},
+    adult_by_owner: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    adult_by_staff: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    adult_version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    closed_at: { type: DataTypes.DATE },
 	is_shareable: {
 		type: DataTypes.BOOLEAN,
 		allowNull: false,
@@ -247,6 +254,7 @@ export const UserList = sequelize.define('UserList', {
 		type: DataTypes.DATE,
 		allowNull: true
 	},
+    adult_ack_version: { type: DataTypes.INTEGER, allowNull: true },
 	archived_at: {
 		type: DataTypes.DATE,
 		allowNull: true

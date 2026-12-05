@@ -114,7 +114,8 @@ const ListsPage = () => {
                 )}
                 renderItem={({ item, section }) => (
                     <CollectionRow title={item.name || 'Untitled list'} subtitle={item.description}
-                        caption={section.key === 'shared' && item.owner ? `By ${item.owner}` : undefined}
+                        caption={[item.is_closed ? 'Closed' : item.is_adult ? '18+' : null, section.key === 'shared' && item.owner ? `By ${item.owner}` : null]
+                            .filter(Boolean).join(' · ') || undefined}
                         styles={styles} onPress={() => navigation.navigate('ListDetail', { id: item.id })} />
                 )}
                 renderSectionFooter={({ section }) => section.data.length === 0 ? (

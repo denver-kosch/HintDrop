@@ -19,6 +19,7 @@ const CreateList = () => {
     const { productUrl, guided } = useRoute<RouteProp<RootStackParamList, 'CreateList'>>().params ?? {};
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
+    const [adult, setAdult] = useState(false);
     const [shareable, setShareable] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -32,7 +33,7 @@ const CreateList = () => {
         setError('');
         try {
             const { listId } = await apiCall<NewListResponse>('lists', {
-                body: { name: name.trim(), description: description.trim(), is_shareable: shareable },
+                body: { name: name.trim(), description: description.trim(), is_shareable: shareable, adult_by_owner: adult },
                 method: 'POST',
             });
             if (productUrl) navigation.replace('AddGift', { listId, productUrl, returnToList: true });
@@ -81,6 +82,14 @@ const CreateList = () => {
                                 trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }}
                                 thumbColor={styles.switchThumb.color}
                             />
+                        </View>
+                        <View style={styles.privacy}>
+                            <View style={styles.privacyText}>
+                                <Text style={styles.label}>Mark list 18+</Text>
+                                <Text style={styles.hint}>Shared recipients must confirm they are 18 or older before seeing the list.</Text>
+                            </View>
+                            <Switch accessibilityLabel="Mark list 18+" value={adult} onValueChange={setAdult} disabled={saving}
+                                trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }} />
                         </View>
                         {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
                         <View style={styles.actions}>

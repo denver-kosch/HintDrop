@@ -107,7 +107,7 @@ export type PasswordModalProps = ModalProps;
 export type EditListModalProps = {
     list: List;
     onClose: () => void;
-    onSaved: (changes: Partial<Pick<List, 'name' | 'description' | 'is_shareable'>>) => void;
+    onSaved: (changes: Partial<Pick<List, 'name' | 'description' | 'is_shareable' | 'adult_by_owner'>>) => void;
 };
 
 export type PFPModalProps = ModalProps & {
@@ -129,6 +129,10 @@ export type List = {
     name?: string;
     description?: string;
     is_shareable?: boolean;
+    is_adult?: boolean;
+    is_closed?: boolean;
+    adult_by_owner?: boolean;
+    adult_by_staff?: boolean;
     owner?: string | null;
     role?: string;
     pinned_at?: string | null;

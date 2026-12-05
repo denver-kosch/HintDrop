@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Op } from 'sequelize';
-import { Gift, UserList, sequelize } from '../models.js';
+import { Gift, List, UserList, sequelize } from '../models.js';
 import { reserveGift, setGiftPurchased, unreserveGift } from '../api/update.js';
 import { getGift, getList, getReservedGifts } from '../api/read.js';
 import { revokeListAccess } from '../api/delete.js';
@@ -18,7 +18,7 @@ test('only the active reserver can see or change purchase status', async t => {
         { id: 12, user_id: shopper, role: 'viewer', archived_at: null },
         { id: 13, user_id: other, role: 'editor', archived_at: null },
     ];
-    const transaction = {};
+    const transaction = { LOCK: { SHARE: "SHARE" } };
     const request = (id, purchased) => ({ params: { giftId: '1', listId: '7', membershipId: '12' }, user: { id }, body: { purchased } });
     const res = { set: (name, value) => assert.deepEqual([name, value], ['Cache-Control', 'private, no-store']) };
     let readGiftAfterMembershipLock = false;
@@ -27,6 +27,7 @@ test('only the active reserver can see or change purchase status', async t => {
         readGiftAfterMembershipLock = false;
         return action(transaction);
     });
+    t.mock.method(List, 'findByPk', async id => Number(id) === record.list_id ? list : null);
     t.mock.method(Gift, 'findByPk', async (id, options) => {
         if (options?.lock) assert.ok(readGiftAfterMembershipLock);
         return Number(id) === record.id ? gift() : null;
@@ -91,4 +92,12 @@ test('only the active reserver can see or change purchase status', async t => {
     await assert.rejects(setGiftPurchased(request(shopper, true), res), { status: 403 });
     assert.deepEqual((await getReservedGifts(request(shopper), res)).content.gifts, []);
     assert.deepEqual((await reserveGift(request(other))).content, { reservation: 'mine', purchased: false });
+
+    list.closed_at = new Date();
+    assert.equal((await getList(request(owner), res)).content.list.is_closed, true);
+    assert.equal((await getGift(request(owner), res)).content.is_closed, true);
+    await assert.rejects(getList(request(other), res), { status: 403, code: 'LIST_CLOSED' });
+    await assert.rejects(getGift(request(other), res), { status: 403, code: 'LIST_CLOSED' });
+    await assert.rejects(setGiftPurchased(request(other, true), res), { status: 403, code: 'LIST_CLOSED' });
+    assert.deepEqual((await getReservedGifts(request(other), res)).content.gifts, []);
 });

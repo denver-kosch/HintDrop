@@ -1,3 +1,6 @@
+import { checkAdultList, checkListOpen } from "./adultLists.js";
+import { USE_SUPABASE_AUTH } from "../config.js";
+import { sharingBlocked } from "./sharingSafety.js";
 import { ApiError } from "../functions.js";
 import {User, List, UserList, Gift } from "../models.js";
 import { sequelize } from "../models.js";
@@ -6,7 +9,7 @@ import { giftPhotoDirectory, giftPhotoPath } from "../giftPhotos.js";
 import sharp from "sharp";
 
 export const createList = async (req) => {
-	const { name, description, is_shareable = false } = req.body;
+	const { name, description, is_shareable = false, adult_by_owner = false } = req.body;
 	const id = req.user.id;
 	
 	const transaction = await sequelize.transaction();
@@ -14,11 +17,13 @@ export const createList = async (req) => {
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found");
 		if (!name?.trim()) throw new ApiError(400, "List name is required");
+		if (typeof adult_by_owner !== "boolean") throw new ApiError(400, "The 18+ flag must be true or false.");
 		const shareable = ["true", "1", true, 1].includes(is_shareable);
 		const list = await List.create({ 
 			name: name.trim(), 
 			description: description?.trim() || null, 
-			is_shareable: shareable, 
+			is_shareable: shareable,
+            adult_by_owner,
 		}, { transaction });
 		await UserList.create({ user_id: id, list_id: list.id, role: "owner", last_opened_at: new Date() }, { transaction });
 
@@ -40,9 +45,11 @@ export const addToList = async (req) => {
 		if (!listId) throw new ApiError(400, "No list id provided");
 		if (!name?.trim()) throw new ApiError(400, "Gift name is required");
 
-		const userlist = await UserList.findOne({ where: { list_id: listId, user_id: id, archived_at: null }});
+		const userlist = await UserList.findOne({ where: { list_id: listId, user_id: id, archived_at: null }, include: [{ model: List, as: "list" }] });
 		if (!userlist) throw new ApiError(404, "List not found or you do not have access");
 		if (userlist.role === "viewer") throw new ApiError(403, "Forbidden");
+        checkListOpen(userlist.list);
+        checkAdultList(userlist.list, userlist);
 
 		const cleanedPrice = (price === "" || price === undefined || price === null) ? null : Number(price);
 		if (cleanedPrice !== null && (!Number.isFinite(cleanedPrice) || cleanedPrice < 0 || cleanedPrice > 99999999.99)) throw new ApiError(400, "Invalid price");
@@ -62,6 +69,14 @@ export const addToList = async (req) => {
 		
 		// Hold the list's foreign-key lock until the photo has been written.
 		const gift = await sequelize.transaction(async transaction => {
+			const list = await List.findByPk(listId, { transaction, lock: transaction.LOCK.SHARE });
+			if (!list) throw new ApiError(404, "List not found or you do not have access");
+			const membership = await UserList.findOne({
+				where: { list_id: listId, user_id: id, archived_at: null }, transaction, lock: true,
+			});
+			if (!membership || membership.role === "viewer") throw new ApiError(403, "Forbidden");
+			checkListOpen(list);
+			checkAdultList(list, membership);
 			const newGift = await Gift.create({
 				list_id: listId,
 				name: name.trim(),
@@ -110,6 +125,9 @@ export const shareList = async (req) => {
 
 
     return await sequelize.transaction(async transaction => {
+      if (USE_SUPABASE_AUTH && await sharingBlocked(id, targetUser.id, transaction)) {
+        throw new ApiError(404, "User not found");
+      }
       // Keep shares ordered with invite acceptance and account deletion.
       const list = await List.findByPk(listId, { transaction, lock: transaction.LOCK.SHARE });
       const ownerMembership = await UserList.findOne({
@@ -117,6 +135,7 @@ export const shareList = async (req) => {
         transaction,
       });
       if (!list || !ownerMembership) throw new ApiError(403, "Forbidden: You do not own this list");
+      checkListOpen(list);
       if (!list.is_shareable) throw new ApiError(403, "This list is not shareable");
 
       const existingMembership = await UserList.findOne({
@@ -127,6 +146,7 @@ export const shareList = async (req) => {
         existingMembership.archived_at = null;
         existingMembership.role = role;
         existingMembership.last_opened_at = null;
+        existingMembership.adult_ack_version = null;
         await existingMembership.save({ transaction });
         return { status: 200, content: { shared: { username: targetUser.username } } };
       }

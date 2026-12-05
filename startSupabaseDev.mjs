@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { isIPv4 } from 'node:net';
@@ -10,6 +10,7 @@ const expoGo = process.argv.includes('--expo-go');
 const apiPort = expoGo ? '3318' : '3317';
 const phonePort = expoGo ? '8444' : '8443';
 const metroPort = '8083';
+const webPort = '8082';
 const localOnly = process.argv.includes('--local-only');
 const args = process.argv.slice(2).filter(arg => !['--local-only', '--expo-go'].includes(arg));
 if (expoGo && ['--web', '--api-only', '--localhost', '--tunnel'].some(arg => process.argv.includes(arg))) {
@@ -29,6 +30,14 @@ const tailscaleStatus = args => {
     } catch {
         return null;
     }
+};
+
+const getLocalIP = () => {
+    for (const addresses of Object.values(networkInterfaces())) {
+        const address = addresses.find(({ family, internal }) => family === 'IPv4' && !internal);
+        if (address) return address.address;
+    }
+    return '127.0.0.1';
 };
 
 const wantsPhonePreview = !localOnly && (expoGo || (args.includes('--web') && !args.includes('--api-only')));
@@ -84,6 +93,27 @@ const run = (command, args, cwd, env, onExit = code => stop(code ?? 0)) => {
 process.once('SIGINT', () => stop());
 process.once('SIGTERM', () => stop());
 
+const metroIsReady = async url => {
+    try {
+        const response = await fetch(url + '/status', { signal: AbortSignal.timeout(800) });
+        return response.ok && (await response.text()).trim() === 'packager-status:running';
+    } catch {
+        return false;
+    }
+};
+
+const openWhenReady = async url => {
+    for (let attempt = 0; attempt < 90 && !stopping; attempt++) {
+        if (await metroIsReady(url)) {
+            const app = process.env.BROWSER?.trim();
+            const browser = app && app.toLowerCase() !== 'open' ? ['-a', app] : [];
+            if (!stopping) run('open', [...browser, url], root, process.env, () => {});
+            return;
+        }
+        await wait(500, undefined, { ref: false });
+    }
+};
+
 const startSupabaseDev = async () => {
     const settings = parseEnv(readFileSync(new URL('.env.supabase.test.local', import.meta.url), 'utf8'));
     const ref = settings.SUPABASE_TEST_PROJECT_REF;
@@ -101,6 +131,9 @@ const startSupabaseDev = async () => {
 
     const phonePreview = wantsPhonePreview ? getPhonePreview(tailscaleInfo) : null;
     const phoneUrl = phonePreview?.url;
+    const localIP = getLocalIP();
+    const apiHost = expoGo ? '127.0.0.1' : localIP;
+    const devLoopback = !expoGo && apiHost !== '127.0.0.1';
     if (expoGo && !phonePreview) throw new Error('Expo Go needs Tailscale connected and ports 8083 and 8444 available.');
     const previewTemp = !expoGo && phoneUrl && mkdtempSync(resolve(tmpdir(), 'hintdrop-preview-'));
     const previewDir = previewTemp && resolve(previewTemp, 'web');
@@ -110,19 +143,22 @@ const startSupabaseDev = async () => {
         ...process.env,
         DB_HOST: db.hostname, DB_PORT: db.port, DB_USER: db.username, DB_NAME: 'postgres',
         DB_PASS: decodeURIComponent(db.password), DB_SSL_CA_FILE: resolve(settings.SUPABASE_TEST_CA_FILE),
-        DB_SYNC: 'false', SERVER_HOST: '127.0.0.1', SERVER_PORT: apiPort,
+        DB_SYNC: 'false', SERVER_HOST: apiHost, SERVER_PORT: apiPort,
         HINTDROP_IMAGE_ROOT: resolve('.hintdrop-supabase-images'),
         HINTDROP_PHONE_PREVIEW_DIR: previewDir || '',
+        HINTDROP_DEV_LOOPBACK: devLoopback ? '1' : '0',
         HINTDROP_PHONE_API_URL: expoGo ? phoneUrl : '',
         SUPABASE_AUTH_URL: projectUrl, SUPABASE_PUBLISHABLE_KEY: key,
         SUPABASE_ACCOUNT_DELETE_KEY: !expoGo ? settings.SUPABASE_ACCOUNT_DELETE_KEY || '' : '',
         HINTDROP_SUPERADMIN_AUTH_ID: !expoGo ? settings.HINTDROP_SUPERADMIN_AUTH_ID || '' : '',
+        HINTDROP_SELF_DELETION: !expoGo && settings.HINTDROP_SELF_DELETION === 'true' ? 'true' : 'false',
     });
 
     const expoEnv = {
         ...process.env,
         EXPO_NO_DOTENV: '1',
-        EXPO_PUBLIC_API_URL: '127.0.0.1', EXPO_PUBLIC_SERVERPORT: apiPort,
+        EXPO_PUBLIC_API_URL: localIP, EXPO_PUBLIC_SERVERPORT: apiPort,
+        EXPO_PUBLIC_HINTDROP_DEV_LOOPBACK: devLoopback ? '1' : '0',
         EXPO_PUBLIC_HINTDROP_SUPABASE_URL: projectUrl, EXPO_PUBLIC_HINTDROP_SUPABASE_PUBLISHABLE_KEY: key,
         EXPO_PUBLIC_HINTDROP_PHONE_PREVIEW: '0',
         EXPO_PUBLIC_HINTDROP_PHONE_API_URL: expoGo ? phoneUrl : '',
@@ -167,7 +203,22 @@ const startSupabaseDev = async () => {
             qr.generate('exp://' + metroAddress, { small: true });
         }
     } else if (!args.includes('--api-only')) {
-        run(process.execPath, [expoCli, 'start', '--localhost', '--port', '8082', ...args], root, expoEnv);
+        const explicitHost = args.some(arg => ['--lan', '--localhost', '--tunnel', '--host'].includes(arg) || arg.startsWith('--host='));
+        const hostIndex = args.indexOf('--host');
+        const lanMode = !explicitHost || args.includes('--lan') || args.includes('--host=lan') || (hostIndex >= 0 && args[hostIndex + 1] === 'lan');
+        const lanURL = 'http://' + localIP + ':' + webPort;
+        let openLanWeb = false;
+        if (lanMode) {
+            expoEnv.REACT_NATIVE_PACKAGER_HOSTNAME = localIP;
+            expoEnv.EXPO_PACKAGER_PROXY_URL = '';
+            console.log('Expo LAN: ' + lanURL);
+            // Expo opens localhost for desktop even in LAN mode. Open the LAN URL instead.
+            openLanWeb = process.platform === 'darwin' && process.stdin.isTTY && args.includes('--web')
+                && (process.env.BROWSER ?? '').trim().toLowerCase() !== 'none' && !await metroIsReady(lanURL);
+            if (openLanWeb) expoEnv.BROWSER = 'none';
+        }
+        run(process.execPath, [expoCli, 'start', '--port', webPort, ...(!explicitHost ? ['--lan'] : []), ...args], root, expoEnv);
+        if (openLanWeb) void openWhenReady(lanURL);
     }
     if (previewDir) {
         console.log('Building the private phone preview…');

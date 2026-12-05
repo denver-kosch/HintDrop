@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DataTypes, Op, QueryTypes } from 'sequelize';
 import { ApiError } from '../functions.js';
+import { USE_SUPABASE_AUTH } from '../config.js';
+import { checkListOpen } from './adultLists.js';
+import { sharingBlocked } from './sharingSafety.js';
 import { List, UserList, sequelize } from '../models.js';
 
 export const ListInvite = sequelize.define('ListInvite', {
@@ -62,8 +65,9 @@ export const createListInvite = async (req, res) => {
 	return sequelize.transaction(async transaction => {
 		await requireOwner(req.user.id, listId, transaction);
 		// Lock the list so simultaneous requests can't exceed the open link limit.
-		const list = await List.findByPk(listId, { attributes: ['id', 'is_shareable'], transaction, lock: true });
+		const list = await List.findByPk(listId, { attributes: ['id', 'is_shareable', 'closed_at'], transaction, lock: true });
 		if (!list) throw new ApiError(404, 'List not found or access denied');
+		checkListOpen(list);
 		if (!list.is_shareable) throw new ApiError(403, 'Turn on sharing for this list first.');
 
 		const count = await ListInvite.count({ where: { list_id: listId, ...activeInvites() }, transaction });
@@ -99,12 +103,19 @@ export const acceptListInvite = async (req, res) => {
 	return sequelize.transaction(async transaction => {
 		const candidate = await ListInvite.findOne({ where: { token_hash }, attributes: ['list_id'], transaction });
 		if (!candidate) throw noLongerValid();
+		if (USE_SUPABASE_AUTH) {
+			const owner = await UserList.findOne({
+				where: { list_id: candidate.list_id, role: 'owner', archived_at: null },
+				attributes: ['user_id'], transaction,
+			});
+			if (!owner || await sharingBlocked(req.user.id, owner.user_id, transaction)) throw noLongerValid();
+		}
 
 		// Lock the list before the invite, in the same order used by list deletion.
 		const list = await List.findByPk(candidate.list_id, {
-			attributes: ['id', 'is_shareable'], transaction, lock: transaction.LOCK.SHARE,
+			attributes: ['id', 'is_shareable', 'closed_at'], transaction, lock: transaction.LOCK.SHARE,
 		});
-		if (!list?.is_shareable) throw noLongerValid();
+		if (!list?.is_shareable || list.closed_at) throw noLongerValid();
 
 		const invite = await ListInvite.findOne({ where: { token_hash }, transaction, lock: true });
 		const now = new Date();
@@ -116,7 +127,7 @@ export const acceptListInvite = async (req, res) => {
 			INSERT INTO public.userlists (user_id, list_id, role, created_at, updated_at)
 			VALUES ($1, $2, 'viewer', NOW(), NOW())
 			ON CONFLICT (user_id, list_id) DO UPDATE SET
-				role = 'viewer', archived_at = NULL, last_opened_at = NULL, pinned_at = NULL, updated_at = NOW()
+				role = 'viewer', archived_at = NULL, last_opened_at = NULL, pinned_at = NULL, adult_ack_version = NULL, updated_at = NOW()
 			WHERE userlists.archived_at IS NOT NULL AND userlists.role <> 'owner'
 			RETURNING id
 		`, { bind: [req.user.id, list.id], type: QueryTypes.SELECT, transaction });

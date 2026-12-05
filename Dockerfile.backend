@@ -1,0 +1,18 @@
+FROM node:24-bookworm-slim
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY backend/*.js ./
+COPY backend/api/ ./api/
+COPY backend/public/images/profilePic/placeholder.png ./public/images/profilePic/placeholder.png
+ENV NODE_ENV=production \
+    SERVER_HOST=0.0.0.0 \
+    SERVER_PORT=3317 \
+    DB_SYNC=false \
+    HINTDROP_IMAGE_ROOT=/data/images \
+    HINTDROP_REQUIRE_IMAGE_MOUNT=1
+USER node
+EXPOSE 3317
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD ["node", "-e", "fetch('http://127.0.0.1:3317/healthz', {signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["node", "backend.js"]

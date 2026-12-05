@@ -71,7 +71,8 @@ async function apiCall<T=unknown>(api: string, { method = "GET", body = {}, head
 		}
 		throw error;
 	} catch (error) {
-		console.error("Error making API call:", error);
+		// Screens cancel their reads when you leave. This is not a failed API response.
+		if (!signal?.aborted) console.error("Error making API call:", error);
 		throw error;
 	}
 };

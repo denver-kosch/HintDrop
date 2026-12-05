@@ -6,6 +6,10 @@ import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/nati
 import { CollectionBack, CollectionButton, CollectionRow, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
 import EditListModal from '@/components/modals/editListModal';
 import ShareListModal from '@/components/modals/shareListModal';
+import ReportListModal from '@/components/modals/reportListModal';
+import SharedListActionsModal from '@/components/modals/sharedListActionsModal';
+import ListAppealModal from '@/components/modals/listAppealModal';
+import { supabase } from '@/services/supabaseClient';
 import { useAppNavigation } from '@/hooks/appNav';
 import apiCall from '@/services/apiCall';
 import { useListDetailStyles } from '@/styles';
@@ -19,11 +23,18 @@ const ListDetailsPage = () => {
     const [gifts, setGifts] = useState<Gift[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
+    const [adultWarning, setAdultWarning] = useState(false);
+    const [confirmingAge, setConfirmingAge] = useState(false);
     const [deleteError, setDeleteError] = useState('');
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [editVisible, setEditVisible] = useState(false);
     const [shareVisible, setShareVisible] = useState(false);
+    const [reportListId, setReportListId] = useState<number>();
+    const [sharingListId, setSharingListId] = useState<number>();
+    const [closed, setClosed] = useState(false);
+    const [appealListId, setAppealListId] = useState<number>();
+    const [reported, setReported] = useState<{ listId: number; notice: string }>();
     const [pinBusy, setPinBusy] = useState(false);
     const [pinError, setPinError] = useState('');
     const pinSubmitting = useRef(false);
@@ -31,14 +42,24 @@ const ListDetailsPage = () => {
     const fetchList = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
         setLoadError('');
+        setAdultWarning(false);
+        setClosed(false);
         try {
             const result = await apiCall<{ list: List; gifts: Gift[] }>(`lists/${id}`, { signal });
             if (!signal?.aborted) {
                 setList(result.list);
                 setGifts(result.gifts);
             }
-        } catch {
-            if (!signal?.aborted) setLoadError("Couldn't load this list.");
+        } catch (error) {
+            if (!signal?.aborted) {
+                setList(null);
+                setGifts([]);
+                if (error instanceof Error && 'code' in error && error.code === 'LIST_ADULT_WARNING') setAdultWarning(true);
+                else if (error instanceof Error && 'code' in error && error.code === 'LIST_CLOSED') {
+                    setClosed(true);
+                    setLoadError('HintDrop staff closed this list. Its gifts are no longer available.');
+                } else setLoadError("Couldn't load this list.");
+            }
         } finally {
             if (!signal?.aborted) setLoading(false);
         }
@@ -49,6 +70,20 @@ const ListDetailsPage = () => {
         void fetchList(controller.signal);
         return () => controller.abort();
     }, [fetchList]));
+
+    const confirmAge = async () => {
+        if (confirmingAge) return;
+        setConfirmingAge(true);
+        setLoadError('');
+        try {
+            await apiCall(`lists/${id}/confirm-adult`, { method: 'POST', body: { isAdult: true } });
+            await fetchList();
+        } catch {
+            setLoadError('Could not confirm. Try again.');
+        } finally {
+            setConfirmingAge(false);
+        }
+    };
 
     const deleteList = async () => {
         if (deleting) return;
@@ -82,6 +117,16 @@ const ListDetailsPage = () => {
         }
     };
     const isOwner = list?.role === 'owner';
+    const ownerClosed = Boolean(isOwner && list?.is_closed);
+    const canUseSharingOptions = Boolean(supabase && (adultWarning || (list && !isOwner)));
+    const sharingButton = canUseSharingOptions ? (
+        <CollectionButton label="Sharing options" styles={styles} onPress={() => setSharingListId(id)} />
+    ) : null;
+    const reportButton = canUseSharingOptions ? (
+        reported?.listId === id
+            ? <Text accessibilityLiveRegion="polite" style={styles.muted}>{reported.notice}</Text>
+            : <CollectionButton label="Report list" styles={styles} onPress={() => setReportListId(id)} />
+    ) : null;
 
     const renderGuide = () => {
         if (guide === 'shop' && !isOwner && gifts.length) return (
@@ -90,7 +135,7 @@ const ListDetailsPage = () => {
                 <Text style={styles.muted}>Tap a gift below to see its details and whether you can reserve it.</Text>
             </View>
         );
-        if (guide !== 'make' || !isOwner) return null;
+        if (guide !== 'make' || !isOwner || ownerClosed) return null;
         if (!gifts.length) return (
             <View style={[styles.card, styles.guideCard]}>
                 <Text style={styles.cardTitle}>Add your first gift</Text>
@@ -112,28 +157,48 @@ const ListDetailsPage = () => {
             <FlatList
                 style={styles.container}
                 contentContainerStyle={styles.content}
-                data={loading || loadError ? [] : gifts}
+                data={loading || loadError || adultWarning ? [] : gifts}
                 keyExtractor={gift => String(gift.id)}
                 ListHeaderComponent={
                     <>
                         <View style={styles.intro}>
                             <View style={styles.listHeaderActions}>
                                 <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
-                                {list && !loading && !loadError ? <CollectionButton label={list.pinned_at ? 'Unpin list' : 'Pin to Home'}
+                                {list && !ownerClosed && !loading && !loadError && !adultWarning ? <CollectionButton label={list.pinned_at ? 'Unpin list' : 'Pin to Home'}
                                     styles={styles} disabled={pinBusy} onPress={togglePin} /> : null}
                             </View>
                             {pinError ? <Text accessibilityRole="alert" style={styles.errorText}>{pinError}</Text> : null}
-                            <ScreenHeading title={list?.name || 'Gift list'} glyph="list" subtitle={list?.description} />
+                            <ScreenHeading title={adultWarning ? '18+ list' : !loading && !loadError && list?.name || 'Gift list'} glyph="list"
+                                subtitle={!loading && !loadError && !adultWarning ? list?.description : undefined} />
+                            {!loading && !adultWarning && list?.is_adult ? <Text style={styles.muted}>18+ · Adults only</Text> : null}
+                            {!loading && !loadError && !adultWarning && canUseSharingOptions ? (
+                                <View style={styles.secondaryRow}>{reportButton}{sharingButton}</View>
+                            ) : null}
                         </View>
-                        {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gifts" /> : loadError ? (
+                        {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gifts" /> : adultWarning ? (
+                            <View style={[styles.card, styles.guideCard]}>
+                                <Text style={styles.cardTitle}>This list is for adults</Text>
+                                <Text style={styles.muted}>Only continue if you are 18 or older. If you are under 18, go back.</Text>
+                                {loadError ? <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text> : null}
+                                <CollectionButton label={confirmingAge ? 'Opening…' : "I'm 18 or older"} tone="primary"
+                                    styles={styles} disabled={confirmingAge} onPress={confirmAge} />
+                                <View style={styles.secondaryRow}>{reportButton}{sharingButton}</View>
+                            </View>
+                        ) : loadError ? (
                             <View style={styles.card}>
                                 <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>
-                                <CollectionButton label="Try again" styles={styles} onPress={() => { void fetchList(); }} />
+                                {!closed ? <CollectionButton label="Try again" styles={styles} onPress={() => { void fetchList(); }} /> : null}
                             </View>
                         ) : (
                             <>
                                 {renderGuide()}
-                                {isOwner ? (
+                                {ownerClosed ? (
+                                    <View style={styles.card}>
+                                        <Text style={styles.cardTitle}>This list is closed</Text>
+                                        <Text style={styles.muted}>People you shared it with can’t see it. You can open a gift below to remove it, then ask staff to review the list again.</Text>
+                                        <CollectionButton label="Appeal closure" styles={styles} onPress={() => setAppealListId(id)} />
+                                    </View>
+                                ) : isOwner ? (
                                     <View style={styles.actions}>
                                         <CollectionButton label="+ Add gift" tone="primary" styles={styles}
                                             onPress={() => navigation.navigate('AddGift', { listId: id, guided: guide === 'make' })} />
@@ -151,7 +216,7 @@ const ListDetailsPage = () => {
                         )}
                     </>
                 }
-                ListEmptyComponent={!loading && !loadError ? (
+                ListEmptyComponent={!loading && !loadError && !adultWarning ? (
                     <View style={styles.card}>
                         <Text style={styles.cardTitle}>No gifts yet</Text>
                         <Text style={styles.muted}>{isOwner ? 'Add a gift to get this list started.' : "There's nothing on this list yet."}</Text>
@@ -164,7 +229,7 @@ const ListDetailsPage = () => {
                     return <CollectionRow title={item.name || 'Untitled gift'} subtitle={details || undefined} styles={styles}
                         onPress={() => navigation.navigate('GiftDetail', { id: item.id, guided: guide === 'shop' })} />;
                 }}
-                ListFooterComponent={!loading && !loadError && isOwner ? (
+                ListFooterComponent={!loading && !loadError && isOwner && !ownerClosed ? (
                     <View style={styles.footer}>
                         {confirmDelete ? (
                             <View style={styles.card}>
@@ -182,13 +247,30 @@ const ListDetailsPage = () => {
                     </View>
                 ) : undefined}
             />
-            {isOwner ? (
+            {sharingListId === id && !loading && canUseSharingOptions ? (
+                <SharedListActionsModal listId={id} canBlock={!adultWarning} onClose={() => setSharingListId(undefined)}
+                    onDone={() => {
+                        setSharingListId(undefined);
+                        if (navigation.canGoBack()) navigation.goBack();
+                        else navigation.navigate('Main', { screen: 'List' });
+                    }} />
+            ) : null}
+            {reportListId === id && !loading && reportButton ? (
+                <ReportListModal listId={id} onClose={() => setReportListId(undefined)}
+                    onReported={alreadyReported => {
+                        setReported({ listId: id, notice: alreadyReported ? 'You already have a report awaiting review.' : 'Report sent. Thank you.' });
+                        setReportListId(undefined);
+                    }} />
+            ) : null}
+            {ownerClosed && appealListId === id ? <ListAppealModal listId={id} onClose={() => setAppealListId(undefined)} /> : null}
+            {isOwner && !ownerClosed ? (
                 <>
                     {list && editVisible ? (
                         <EditListModal key={list.id} list={list} onClose={() => setEditVisible(false)}
                             onSaved={changes => {
                                 setList(current => current?.id === list.id ? { ...current, ...changes } : current);
                                 setEditVisible(false);
+                                if (changes.adult_by_owner !== undefined) void fetchList();
                             }} />
                     ) : null}
                     {list && shareVisible ? (

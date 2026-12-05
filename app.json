@@ -6,7 +6,10 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "owner": "dkosch1",
-    "scheme": ["myapp", "com.dkosch.hintdrop"],
+    "scheme": [
+      "myapp",
+      "com.dkosch.hintdrop"
+    ],
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -32,7 +35,15 @@
           "backgroundColor": "#fff9e2"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow HintDrop to access the photos you choose for your profile and gifts.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "updates": {
       "enabled": false

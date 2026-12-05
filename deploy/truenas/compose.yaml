@@ -1,0 +1,31 @@
+services:
+  backend:
+    image: hintdrop-backend:beta-1
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    # Keep the NAS backend private until a TLS proxy/VPN is configured.
+    ports:
+      - "127.0.0.1:3317:3317"
+    env_file:
+      - /mnt/vault/hintdrop/config/backend.env
+    volumes:
+      - type: bind
+        source: /mnt/vault/hintdrop/photos
+        target: /data/images
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/vault/hintdrop/config/supabase-ca.crt
+        target: /run/hintdrop/supabase-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false

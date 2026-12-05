@@ -1,0 +1,21 @@
+services:
+  public-api:
+    image: nginx:stable-alpine
+    user: "101:101"
+    network_mode: host
+    entrypoint: ["nginx", "-c", "/etc/nginx/hintdrop.conf", "-g", "daemon off;"]
+    read_only: true
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: bind
+        source: /mnt/vault/hintdrop/config/public-api.conf
+        target: /etc/nginx/hintdrop.conf
+        read_only: true
+        bind:
+          create_host_path: false

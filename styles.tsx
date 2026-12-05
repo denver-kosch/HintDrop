@@ -320,6 +320,8 @@ const createAdminStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets) => 
 		badge: { ...base.text, alignSelf: 'flex-start', borderRadius: RADIUS.round, backgroundColor: theme.blueTile,
 			color: theme.isDark ? COLORS.aqua : COLORS.accentInk, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs,
 			fontSize: 12, fontWeight: '700' },
+		reviewGift: { borderTopWidth: 1, borderColor: theme.border, paddingTop: SPACING.md, gap: SPACING.sm },
+		reviewPhoto: { width: 180, height: 180, borderRadius: RADIUS.md, backgroundColor: theme.inputBackground },
 		countButton: { flexDirection: 'row', gap: SPACING.sm },
 		requestCount: { minWidth: 20, height: 20, borderRadius: RADIUS.round, paddingHorizontal: SPACING.xs,
 			alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.actionBlue },
@@ -583,6 +585,7 @@ const createListModalStyles = (colorScheme: ColorSchemeName, insets: EdgeInsets)
 		recipientInfo: { gap: SPACING.md, padding: SPACING.md, borderWidth: 1, borderColor: theme.border, borderRadius: RADIUS.md },
 		recipientIdentity: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
 		recipientResults: { gap: SPACING.sm },
+		reportSelection: { backgroundColor: theme.elevatedSurface, borderColor: theme.accent },
 		recipientRow: {
 			flexDirection: 'row',
 			alignItems: 'center',

@@ -61,6 +61,7 @@ export const requireAuth = async (req, res, next) => {
 			if (!profile) throw new ApiError(403, 'Choose a HintDrop username first');
             if (profile.suspended_at) throw suspendedAccountError();
 			req.user = { id: profile.id };
+			req.authAccount = { id: account.id, email: account.email };
 			return next();
 		}
 

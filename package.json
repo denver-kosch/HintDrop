@@ -9,6 +9,7 @@
     "back": "pnpm --dir backend dev",
     "test:supabase": "node --env-file=.env.supabase.test.local backend/test/supabaseSmoke.mjs",
     "dev:supabase": "node startSupabaseDev.mjs",
+    "dev:nas": "node startNasDev.mjs",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",

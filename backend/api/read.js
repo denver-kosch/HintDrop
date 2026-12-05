@@ -2,12 +2,23 @@ import { User, List, UserList, Gift } from "../models.js";
 import { ApiError, makeBackendUrl } from "../functions.js";
 import { Op, fn, col } from "sequelize";
 import { readFile } from "node:fs/promises";
+import { adultList, checkAdultList, checkListOpen, needsAdultConfirmation } from "./adultLists.js";
 import { giftPhotoPath } from "../giftPhotos.js";
+import { excludeBlockedUsers } from "./sharingSafety.js";
 
 const flattenMembership = (membership) => {
-	const { members, is_shareable, ...listData } = membership.list.toJSON();
+	const { members, is_shareable, adult_version, closed_at, ...listData } = membership.list.toJSON();
+    if (closed_at) return {
+        id: listData.id, name: listData.name, is_closed: true,
+        membership: { role: membership.role, pinned_at: null, last_opened_at: membership.last_opened_at },
+    };
+    if (needsAdultConfirmation(membership.list, membership)) return {
+        id: listData.id, name: "18+ list", needs_adult_confirmation: true,
+        membership: { role: membership.role, pinned_at: membership.pinned_at, last_opened_at: membership.last_opened_at },
+    };
 	return {
 		...listData,
+        is_adult: adultList(membership.list),
 		membership: {
 			role: membership.role,
 			last_opened_at: membership.last_opened_at,
@@ -20,7 +31,7 @@ const flattenMembership = (membership) => {
 
 const SAFE_USER_FIELDS = [ "id", "username", "first_name", "last_name", "email", "phone_num", "verified", "admin", "created_at", "updated_at", "notifications_enabled", "has_pfp", "pfp_version" ];
 
-export const getLists = async (req) => {
+export const getLists = async (req, res) => {
 	const id = req.user.id;
 
 	try {
@@ -57,16 +68,19 @@ export const getLists = async (req) => {
 			],
 		});
 
-		const flatMemberships = memberships.map(flattenMembership);
-		if (req.query?.include === "home" && flatMemberships.length) {
+		const flatMemberships = memberships
+            .filter(membership => membership.list && (!membership.list.closed_at || membership.role === "owner"))
+            .map(flattenMembership);
+        const visibleLists = flatMemberships.filter(list => !list.is_closed && !list.needs_adult_confirmation);
+		if (req.query?.include === "home" && visibleLists.length) {
 			const summaries = await Gift.findAll({
 				attributes: ["list_id", [fn("COUNT", col("id")), "gift_count"], [fn("MAX", col("created_at")), "last_gift_added_at"]],
-				where: { list_id: { [Op.in]: flatMemberships.map(list => list.id) } },
+				where: { list_id: { [Op.in]: visibleLists.map(list => list.id) } },
 				group: ["list_id"],
 				raw: true,
 			});
 			const byList = new Map(summaries.map(summary => [Number(summary.list_id), summary]));
-			for (const list of flatMemberships) {
+			for (const list of visibleLists) {
 				const summary = byList.get(Number(list.id));
 				list.gift_count = Number(summary?.gift_count ?? 0);
 				list.last_gift_added_at = summary?.last_gift_added_at ?? null;
@@ -77,6 +91,7 @@ export const getLists = async (req) => {
 			if (membership.membership.role === "owner") lists.owned.push(membership);
 			else lists.shared.push(membership);
 		});
+		res?.set("Cache-Control", "private, no-store");
 		return { status: 200, content: { lists } };
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
@@ -104,13 +119,15 @@ export const getList = async (req, res) => {
 		});
 
 		if (!membership) throw new ApiError(404, "List not found or access denied");
+        res.set("Cache-Control", "private, no-store");
+        const isClosed = Boolean(membership.list.closed_at);
+        if (!isClosed || membership.role !== "owner") checkAdultList(membership.list, membership);
 		
-		await membership.update({ last_opened_at: new Date() });
+		if (!isClosed) await membership.update({ last_opened_at: new Date() });
 		
 		const gifts = await membership.list.getGifts({ order: [["created_at", "DESC"]] });
-		res.set("Cache-Control", "private, no-store");
 
-		return { status: 200, content: { list: {...membership.list.dataValues, role: membership.role, pinned_at: membership.pinned_at}, gifts: gifts.map(gift => giftForMember(gift, membership.role, id)) } };
+		return { status: 200, content: { list: {...membership.list.dataValues, role: membership.role, is_closed: isClosed, pinned_at: isClosed ? null : membership.pinned_at, is_adult: adultList(membership.list)}, gifts: gifts.map(gift => giftForMember(gift, membership.role, id)) } };
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}
@@ -123,8 +140,10 @@ export const getListMembers = async (req) => {
 	const owner = await UserList.findOne({
 		where: { list_id: listId, user_id: req.user.id, role: "owner", archived_at: null },
 		attributes: ["id"],
+        include: [{ model: List, as: "list", attributes: ["closed_at"] }],
 	});
 	if (!owner) throw new ApiError(404, "List not found or access denied");
+    checkListOpen(owner.list);
 
 	const user = { model: User, as: "user" };
 	const memberships = await UserList.findAll({
@@ -148,7 +167,12 @@ export const getProfileInfo = async (req) => {
 		const user = await User.findByPk(id, { attributes: requestedFields?.length ? requestedFields : SAFE_USER_FIELDS });
 		if (!user) throw new ApiError(404, "User not found");
 
-		const counts = (await UserList.findAll({ where: { user_id: id, archived_at: null }, attributes: [ "role", [fn("COUNT", col("id")), "count"]], group: ["role"], raw: true }))
+		const counts = (await UserList.findAll({
+            where: { user_id: id, archived_at: null, [Op.or]: [{ role: "owner" }, { "$list.closed_at$": null }] },
+            include: [{ model: List, as: "list", attributes: [], required: true }],
+            attributes: ["role", [fn("COUNT", col("UserList.id")), "count"]],
+            group: ["role"], raw: true,
+        }))
 		.reduce((acc, c) => {
 				acc[c.role === "owner" ? "owned" : "shared"] += Number(c.count);
 				return acc;
@@ -170,9 +194,10 @@ export const findUsers = async (req) => {
 	try {
 		if (!query) throw new ApiError(400, 'No query provided');
 
+		const excluded = await excludeBlockedUsers(id);
 		const users = await User.findAll({
 			where: {
-				id: { [Op.ne]: id },
+				id: { [Op.notIn]: [id, ...excluded] },
 				username: { [Op.iLike]: `${query}%` }
 			},
 			attributes: ['id', 'username', 'has_pfp', 'pfp_version'],
@@ -230,11 +255,12 @@ export const getReservedGifts = async (req, res) => {
 		attributes: ["id", "name", "price", "purchased"],
 		include: [{
 			model: List,
-			attributes: ["name"],
+			attributes: ["name", "adult_by_owner", "adult_by_staff", "adult_version"],
+            where: { closed_at: null },
 			required: true,
 			include: [{
 				model: UserList,
-				attributes: [],
+				attributes: ["role", "adult_ack_version"],
 				where: { user_id: userId, archived_at: null, role: { [Op.in]: ["viewer", "editor"] } },
 				required: true,
 			}],
@@ -246,7 +272,7 @@ export const getReservedGifts = async (req, res) => {
 	return {
 		status: 200,
 		content: {
-			gifts: gifts.map(gift => ({
+			gifts: gifts.filter(gift => !gift.List.closed_at && !needsAdultConfirmation(gift.List, gift.List.UserLists?.[0])).map(gift => ({
 				id: gift.id,
 				name: gift.name,
 				price: gift.price,
@@ -265,17 +291,20 @@ const findAccessibleGift = async (req, options = {}) => {
 
 	const access = await UserList.findOne({
 		where: { user_id: req.user.id, list_id: gift.list_id, archived_at: null },
-		attributes: ["role"],
+		attributes: ["role", "adult_ack_version"],
+        include: [{ model: List, as: "list", attributes: ["adult_by_owner", "adult_by_staff", "adult_version", "closed_at"] }],
 	});
 	if (!access) throw new ApiError(404, "Gift not found");
-	return { gift, role: access.role };
+	const isClosed = Boolean(access.list?.closed_at);
+    if (!isClosed || access.role !== "owner") checkAdultList(access.list, access);
+    return { gift, role: access.role, isClosed };
 };
 
 export const getGift = async (req, res) => {
-	const { gift: record, role } = await findAccessibleGift(req);
+	const { gift: record, role, isClosed } = await findAccessibleGift(req);
 	const gift = giftForMember(record, role, req.user.id);
 	res.set("Cache-Control", "private, no-store");
-	return { status: 200, content: { gift, role } };
+	return { status: 200, content: { gift, role, is_closed: isClosed } };
 };
 
 export const getGiftPhoto = async (req, res) => {

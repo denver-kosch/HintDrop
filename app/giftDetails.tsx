@@ -16,6 +16,7 @@ const GiftDetailsPage = () => {
     const styles = useGiftDetailStyles();
     const [gift, setGift] = useState<Gift | null>(null);
     const [role, setRole] = useState<string>();
+    const [closed, setClosed] = useState(false);
     const [saving, setSaving] = useState<'reservation' | 'purchase' | null>(null);
     const reservationBusy = useRef(false);
     const [loading, setLoading] = useState(true);
@@ -32,18 +33,24 @@ const GiftDetailsPage = () => {
         setLoadError('');
         setGift(null);
         setPhotoUri(undefined);
-        apiCall<{ gift: Gift; role: string }>(`gifts/${id}`, { signal: controller.signal })
+        apiCall<{ gift: Gift; role: string; is_closed?: boolean }>(`gifts/${id}`, { signal: controller.signal })
             .then(result => {
                 if (controller.signal.aborted) return;
                 setGift(result.gift);
                 setRole(result.role);
+                setClosed(Boolean(result.is_closed));
                 if (result.gift.has_image) {
                     void getGiftPhoto(id, controller.signal)
                         .then(uri => { if (!controller.signal.aborted) setPhotoUri(uri); })
                         .catch(() => { /* Keep gift details available if the photo cannot load. */ });
                 }
             })
-            .catch(() => { if (!controller.signal.aborted) setLoadError("Couldn't load this gift."); })
+            .catch(error => {
+                if (controller.signal.aborted) return;
+                if (error instanceof Error && 'code' in error && error.code === 'LIST_ADULT_WARNING') {
+                    setLoadError('Open the 18+ list and confirm your age before viewing this gift.');
+                } else setLoadError("Couldn't load this gift.");
+            })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [id, retry]));
@@ -98,7 +105,8 @@ const GiftDetailsPage = () => {
         }
     };
 
-    const canEdit = role === 'owner' || role === 'editor';
+    const canRemove = role === 'owner' || (role === 'editor' && !closed);
+    const canEdit = canRemove && !closed;
     const reservation = role === 'viewer' || role === 'editor' ? gift?.reservation : undefined;
     const purchased = reservation === 'mine' && gift?.purchased;
     const productLink = gift?.url?.trim();
@@ -184,7 +192,7 @@ const GiftDetailsPage = () => {
                             ) : null}
                             {canEdit && !confirmDelete ? <CollectionButton label="Edit gift" styles={styles}
                                 onPress={() => navigation.navigate('AddGift', { editGift: gift })} /> : null}
-                            {canEdit && (confirmDelete ? (
+                            {canRemove && (confirmDelete ? (
                                 <View style={styles.card}>
                                     <Text style={styles.cardTitle}>Delete this gift?</Text>
                                     <Text style={styles.muted}>This removes it from the list.</Text>
