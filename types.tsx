@@ -10,6 +10,8 @@ export type RootStackParamList = {
     GettingStarted: { task?: 'make' | 'shop' } | undefined;
     GuideLogin: undefined;
     JoinList: undefined;
+    ListRequests: undefined;
+    CommunityGuidelines: undefined;
     EditProfile: undefined;
     Register: undefined;
     GiftDetail: { id: number; guided?: boolean };
@@ -134,6 +136,8 @@ export type List = {
     adult_by_owner?: boolean;
     adult_by_staff?: boolean;
     owner?: string | null;
+    ownerProfilePic?: string | null;
+    gift_count?: number;
     role?: string;
     pinned_at?: string | null;
 };

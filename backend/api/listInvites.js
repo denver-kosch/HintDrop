@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DataTypes, Op, QueryTypes } from 'sequelize';
 import { ApiError } from '../functions.js';
-import { USE_SUPABASE_AUTH } from '../config.js';
 import { checkListOpen } from './adultLists.js';
 import { sharingBlocked } from './sharingSafety.js';
 import { List, UserList, sequelize } from '../models.js';
@@ -103,13 +102,11 @@ export const acceptListInvite = async (req, res) => {
 	return sequelize.transaction(async transaction => {
 		const candidate = await ListInvite.findOne({ where: { token_hash }, attributes: ['list_id'], transaction });
 		if (!candidate) throw noLongerValid();
-		if (USE_SUPABASE_AUTH) {
-			const owner = await UserList.findOne({
-				where: { list_id: candidate.list_id, role: 'owner', archived_at: null },
-				attributes: ['user_id'], transaction,
-			});
-			if (!owner || await sharingBlocked(req.user.id, owner.user_id, transaction)) throw noLongerValid();
-		}
+		const owner = await UserList.findOne({
+			where: { list_id: candidate.list_id, role: 'owner', archived_at: null },
+			attributes: ['user_id'], transaction,
+		});
+		if (!owner || await sharingBlocked(req.user.id, owner.user_id, transaction)) throw noLongerValid();
 
 		// Lock the list before the invite, in the same order used by list deletion.
 		const list = await List.findByPk(candidate.list_id, {
@@ -133,6 +130,10 @@ export const acceptListInvite = async (req, res) => {
 		`, { bind: [req.user.id, list.id], type: QueryTypes.SELECT, transaction });
 		if (added.length === 0) throw new ApiError(409, 'You already have access to this list.');
 		await invite.update({ used_at: now }, { transaction });
+		await sequelize.query(`
+			update public.list_share_requests set status = 'accepted', resolved_at = now()
+			where list_id = $1 and sender_id = $2 and recipient_id = $3 and status = 'pending'
+		`, { bind: [list.id, owner.user_id, req.user.id], transaction });
 
 		return { status: 200, content: { listId: list.id } };
 	});

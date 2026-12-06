@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { usePendingInvite } from '@/components/pendingInvite';
@@ -62,48 +62,50 @@ export default function JoinListPage() {
 
     return (
         <SafeAreaView style={styles.safeArea}>
-            <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-                <View style={styles.authStack}>
-                    <ScreenHeading title="Join a list" glyph="share"
-                        subtitle={invite ? "You've been invited to view a wishlist." : 'Open or paste a HintDrop invite link.'} />
-                    <View style={styles.form}>
-                        {!invite ? (
-                            <>
-                                <Text style={styles.text}>Invite link</Text>
-                                <TextInput accessibilityLabel="Invite link" style={styles.input} value={link}
-                                    onChangeText={value => { setLink(value); setError(''); }}
-                                    autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-                                <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => useLink(link)}>
-                                    <Text style={styles.buttonText}>Continue</Text>
-                                </TouchableOpacity>
-                                {Platform.OS !== 'web' ? (
-                                    <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={pasteLink}>
-                                        <Text style={styles.secondaryButtonText}>Paste from clipboard</Text>
+            <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+                    <View style={styles.authStack}>
+                        <ScreenHeading title="Join a list" glyph="share"
+                            subtitle={invite ? "You've been invited to view a wishlist." : 'Open or paste a HintDrop invite link.'} />
+                        <View style={styles.form}>
+                            {!invite ? (
+                                <>
+                                    <Text style={styles.text}>Invite link</Text>
+                                    <TextInput accessibilityLabel="Invite link" style={styles.input} placeholder="https://…" placeholderTextColor={styles.placeholder.color} value={link}
+                                        onChangeText={value => { setLink(value); setError(''); }}
+                                        autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+                                    <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => useLink(link)}>
+                                        <Text style={styles.buttonText}>Continue</Text>
                                     </TouchableOpacity>
-                                ) : null}
-                            </>
-                        ) : signedIn ? (
-                            <>
-                                {username ? <Text style={styles.text}>Joining as @{username}</Text> : null}
-                                <TouchableOpacity accessibilityRole="button" style={styles.button} disabled={joining} onPress={join}>
-                                    <Text style={styles.buttonText}>{joining ? 'Joining…' : 'Accept invite'}</Text>
-                                </TouchableOpacity>
-                            </>
-                        ) : (
-                            <>
-                                <Text style={styles.text}>Sign in to accept. Your invite will still be here afterward.</Text>
-                                <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => navigation.navigate('GuideLogin')}>
-                                    <Text style={styles.buttonText}>Sign in</Text>
-                                </TouchableOpacity>
-                            </>
-                        )}
-                        {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
-                        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={cancel} disabled={joining}>
-                            <Text style={styles.secondaryButtonText}>Cancel</Text>
-                        </TouchableOpacity>
+                                    {Platform.OS !== 'web' ? (
+                                        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={pasteLink}>
+                                            <Text style={styles.secondaryButtonText}>Paste from clipboard</Text>
+                                        </TouchableOpacity>
+                                    ) : null}
+                                </>
+                            ) : signedIn ? (
+                                <>
+                                    {username ? <Text style={styles.text}>Joining as @{username}</Text> : null}
+                                    <TouchableOpacity accessibilityRole="button" style={styles.button} disabled={joining} onPress={join}>
+                                        <Text style={styles.buttonText}>{joining ? 'Joining…' : 'Accept invite'}</Text>
+                                    </TouchableOpacity>
+                                </>
+                            ) : (
+                                <>
+                                    <Text style={styles.text}>Sign in to accept. Your invite will still be here afterward.</Text>
+                                    <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => navigation.navigate('GuideLogin')}>
+                                        <Text style={styles.buttonText}>Sign in</Text>
+                                    </TouchableOpacity>
+                                </>
+                            )}
+                            {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+                            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={cancel} disabled={joining}>
+                                <Text style={styles.secondaryButtonText}>Cancel</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
-                </View>
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 }

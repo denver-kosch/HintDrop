@@ -9,6 +9,7 @@ import { useHomeStyles } from '@/styles';
 const messages = {
     close_list: 'We reviewed your report and closed the list. Thanks for letting us know.',
     dismiss: 'We reviewed your report and did not close the list based on this report. Thanks for letting us know.',
+    confirm_violation: 'We reviewed your report and confirmed a violation. The list remains open. Thanks for letting us know.',
     reopen: 'We approved your appeal and reopened your list.',
     uphold: 'We reviewed your appeal and your list will stay closed.',
 };

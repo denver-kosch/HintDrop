@@ -1,5 +1,5 @@
 import { User, List, UserList, Gift } from "../models.js";
-import { ApiError, makeBackendUrl } from "../functions.js";
+import { ApiError, makeBackendUrl, profilePhotoFor } from "../functions.js";
 import { Op, fn, col } from "sequelize";
 import { readFile } from "node:fs/promises";
 import { adultList, checkAdultList, checkListOpen, needsAdultConfirmation } from "./adultLists.js";
@@ -25,7 +25,8 @@ const flattenMembership = (membership) => {
 			pinned_at: membership.pinned_at,
 			archived_at: membership.archived_at,
 		},
-		owner: members?.[0]?.username ?? null
+		owner: members?.[0]?.username ?? null,
+		ownerProfilePic: membership.role !== "owner" && members?.[0] ? profilePhotoFor(members[0]) : null
 	};
 };
 
@@ -48,7 +49,7 @@ export const getLists = async (req, res) => {
 						{
 							model: User,
 							as: "members",
-							attributes: ["id", "username"],
+							attributes: ["id", "username", "has_pfp", "pfp_version"],
 							through: {
 								attributes: ["role"],
 								where: {
@@ -71,8 +72,11 @@ export const getLists = async (req, res) => {
 		const flatMemberships = memberships
             .filter(membership => membership.list && (!membership.list.closed_at || membership.role === "owner"))
             .map(flattenMembership);
-        const visibleLists = flatMemberships.filter(list => !list.is_closed && !list.needs_adult_confirmation);
-		if (req.query?.include === "home" && visibleLists.length) {
+        const forHome = req.query?.include === "home";
+        const includeOwnedCounts = req.query?.include === "gift-counts";
+        const visibleLists = flatMemberships.filter(list => !list.is_closed && !list.needs_adult_confirmation
+            && (forHome || (includeOwnedCounts && list.membership.role === "owner")));
+		if (visibleLists.length) {
 			const summaries = await Gift.findAll({
 				attributes: ["list_id", [fn("COUNT", col("id")), "gift_count"], [fn("MAX", col("created_at")), "last_gift_added_at"]],
 				where: { list_id: { [Op.in]: visibleLists.map(list => list.id) } },
@@ -83,7 +87,7 @@ export const getLists = async (req, res) => {
 			for (const list of visibleLists) {
 				const summary = byList.get(Number(list.id));
 				list.gift_count = Number(summary?.gift_count ?? 0);
-				list.last_gift_added_at = summary?.last_gift_added_at ?? null;
+				if (forHome) list.last_gift_added_at = summary?.last_gift_added_at ?? null;
 			}
 		}
 
@@ -149,11 +153,11 @@ export const getListMembers = async (req) => {
 	const memberships = await UserList.findAll({
 		where: { list_id: listId, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null },
 		attributes: ["id", "role"],
-		include: [{ ...user, attributes: ["username"], required: true }],
+		include: [{ ...user, attributes: ["id", "username", "has_pfp", "pfp_version"], required: true }],
 		order: [[user, "username", "ASC"]],
 	});
 	return { status: 200, content: { members: memberships.map(m => ({
-		id: m.id, username: m.user.username, role: m.role,
+		id: m.id, username: m.user.username, role: m.role, profilePic: profilePhotoFor(m.user),
 	})) } };
 };
 

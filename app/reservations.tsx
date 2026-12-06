@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { CollectionBack, CollectionButton, formatGiftPrice } from '@/components/collectionControls';
+import { CollectionBack, CollectionButton, RowActionsButton, formatGiftPrice } from '@/components/collectionControls';
+import QuickActionModal from '@/components/modals/quickActionModal';
 import ScreenHeading from '@/components/screenHeading';
 import { useAppNavigation } from '@/hooks/appNav';
 import { useToken } from '@/hooks/storeHooks';
@@ -21,9 +22,11 @@ const ReservationsPage = () => {
     const [retry, setRetry] = useState(0);
     const [savingId, setSavingId] = useState<number | null>(null);
     const saving = useRef(false);
+    const [actionGift, setActionGift] = useState<ReservedGift>();
 
     useFocusEffect(useCallback(() => {
         setGifts([]);
+        setActionGift(undefined);
         setError('');
         setLoading(Boolean(token));
         if (!token) return;
@@ -47,6 +50,19 @@ const ReservationsPage = () => {
             setGifts(current => current.map(item => item.id === gift.id ? { ...item, purchased } : item));
         } catch (error) {
             Alert.alert('Could not update purchase', error instanceof Error ? error.message : 'Try again in a moment.');
+        } finally {
+            saving.current = false;
+            setSavingId(null);
+        }
+    };
+
+    const releaseReservation = async () => {
+        if (!actionGift || saving.current) throw new Error('Try again in a moment.');
+        saving.current = true;
+        setSavingId(actionGift.id);
+        try {
+            await apiCall(`gifts/${actionGift.id}/unreserve`, { method: 'PATCH' });
+            setGifts(current => current.filter(gift => gift.id !== actionGift.id));
         } finally {
             saving.current = false;
             setSavingId(null);
@@ -84,21 +100,25 @@ const ReservationsPage = () => {
                     </View>
                 }
                 ListEmptyComponent={renderEmpty()}
-                ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+                ItemSeparatorComponent={() => <View style={styles.itemGap} />}
                 renderItem={({ item: gift }) => (
                     <View style={[styles.card, gift.purchased && styles.purchasedCard]}>
-                        <Pressable accessibilityRole="button" disabled={savingId !== null}
-                            style={({ pressed }) => [styles.secondaryRow, { alignItems: 'center', minHeight: 44 }, pressed && styles.pressed]}
-                            onPress={() => navigation.navigate('GiftDetail', { id: gift.id })}>
-                            <View style={styles.cardContent}>
-                                <Text style={styles.cardTitle}>{gift.name}</Text>
-                                <Text style={styles.muted}>{gift.list_name}</Text>
-                                <Text style={styles.caption}>
-                                    {[gift.purchased ? 'Purchased' : 'To buy', formatGiftPrice(gift.price)].filter(Boolean).join(' · ')}
-                                </Text>
-                            </View>
-                            <ForwardIcon size={18} color={styles.chevron.color} />
-                        </Pressable>
+                        <View style={styles.personRow}>
+                            <Pressable accessibilityRole="button" disabled={savingId !== null}
+                                style={({ pressed }) => [styles.reservationOpenButton, pressed && styles.pressed]}
+                                onPress={() => navigation.navigate('GiftDetail', { id: gift.id })}>
+                                <View style={styles.cardContent}>
+                                    <Text style={styles.cardTitle}>{gift.name}</Text>
+                                    <Text style={styles.muted}>{gift.list_name}</Text>
+                                    <Text style={styles.caption}>
+                                        {[gift.purchased ? 'Purchased' : 'To buy', formatGiftPrice(gift.price)].filter(Boolean).join(' · ')}
+                                    </Text>
+                                </View>
+                                <ForwardIcon size={18} color={styles.chevron.color} />
+                            </Pressable>
+                            <RowActionsButton label={`More actions for ${gift.name}`} styles={styles} disabled={savingId !== null}
+                                onPress={() => setActionGift(gift)} />
+                        </View>
                         <CollectionButton
                             label={savingId === gift.id ? 'Saving…' : gift.purchased ? 'Mark as not purchased' : 'Mark as purchased'}
                             tone={gift.purchased ? 'secondary' : 'primary'}
@@ -106,6 +126,14 @@ const ReservationsPage = () => {
                     </View>
                 )}
             />
+            {token && actionGift ? (
+                <QuickActionModal title={actionGift.name} action="Release reservation"
+                    question={`Release ${actionGift.name}?`}
+                    detail={actionGift.purchased
+                        ? "This clears the purchased status and lets someone else reserve the gift."
+                        : "This lets someone else reserve the gift. It stays on the wishlist."}
+                    onClose={() => setActionGift(undefined)} onConfirm={releaseReservation} />
+            ) : null}
         </SafeAreaView>
     );
 };

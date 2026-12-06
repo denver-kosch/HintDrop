@@ -3,6 +3,9 @@ import { ApiError, asyncHandler } from '../functions.js';
 import { sequelize } from '../models.js';
 import { getSupabaseUser } from './supabaseAuth.js';
 import { mountAdminLists } from './adminLists.js';
+import { mountAdminFeedback } from './feedback.js';
+import { mountModerationStrikes } from './moderationStrikes.js';
+import { mountAdminUserReports } from './userReports.js';
 import { mountListAppealAdminRoutes } from './listAppeals.js';
 import { mountDeletionReviews } from './adminReviews.js';
 import { createAuthDeletion, deleteLinkedAccount } from './accountDeletion.js';
@@ -74,6 +77,9 @@ export function mountAdminRoutes(app, {
     }));
 
     mountAdminLists(app, { authorized, db, readTargetId });
+    mountAdminUserReports(app, { authorized, db, readTargetId });
+    mountAdminFeedback(app, { authorized, db, readTargetId });
+    mountModerationStrikes(app, { authorized, db, readTargetId });
     mountListAppealAdminRoutes(app, { authorized, db });
 
     app.get('/admin/api/activity', authorized(async () => {

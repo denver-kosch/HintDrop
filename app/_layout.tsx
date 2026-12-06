@@ -28,6 +28,8 @@ import { isAdminPath } from '@/services/adminPath';
 import { isInvitePath } from '@/services/inviteLinks';
 import AdminDashboard from './adminDashboard';
 import JoinListPage from './joinList';
+import ListRequestsPage from './listRequests';
+import CommunityGuidelinesPage from './communityGuidelines';
 import type { RootStackParamList } from '@/types';
 
 
@@ -61,7 +63,7 @@ const TabNavigator = () => {
 			})}
 		>
 			<Tabs.Screen name="Home" options={{ headerShown: false }} component={HomePage} />
-			<Tabs.Screen name="List" options={{ headerShown: false }} component={ListsPage} />
+			<Tabs.Screen name="List" options={{ headerShown: false, tabBarLabel: 'Lists' }} component={ListsPage} />
 			<Tabs.Screen
 				name="Profile"
 				options={{
@@ -80,6 +82,8 @@ const Screens = [
 	{ name: 'GuideLogin', component: LoginPage, options: { headerShown: false } },
 	{ name: 'AdminDashboard', component: AdminDashboard, options: { headerShown: false } },
 	{ name: 'JoinList', component: JoinListPage, options: { headerShown: false } },
+	{ name: 'ListRequests', component: ListRequestsPage, options: { headerShown: false } },
+	{ name: 'CommunityGuidelines', component: CommunityGuidelinesPage, options: { headerShown: false } },
 	// { name: 'List', component: ListsPage, options: { headerShown: false } },
 	{ name: 'CreateList', component: CreateList, options: { headerShown: false } },
 	{ name: 'ListDetail', component: ListDetailsPage, options: { headerShown: false } },

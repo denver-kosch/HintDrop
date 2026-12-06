@@ -33,6 +33,10 @@ const syncDB = async () => {
         const adultLists = new URL("../supabase/migrations/20261205163000_add_adult_list_flags.sql", import.meta.url);
         await sequelize.query(readFileSync(adultLists, "utf8"));
         await sequelize.query("alter table public.lists add column if not exists closed_at timestamptz");
+        const listRequests = new URL("../supabase/migrations/20261205214000_add_list_share_requests.sql", import.meta.url);
+        await sequelize.query(readFileSync(listRequests, "utf8"));
+        const feedback = new URL("../supabase/migrations/20261206010000_add_beta_feedback.sql", import.meta.url);
+        await sequelize.query(readFileSync(feedback, "utf8"));
 	}
 	console.log('Database synchronized.');
 }

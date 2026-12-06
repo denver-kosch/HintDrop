@@ -50,8 +50,11 @@ to enable HTTPS for your tailnet, follow the official activation prompt. Validat
 the printed `/healthz` URL on a device connected to your tailnet.
 
 Set `HINTDROP_NAS_API_ORIGIN` to that HTTPS origin in the ignored `.env.nas.local`.
-On the Mac, run `pnpm dev:nas` and open the QR code in Expo Go. Use the same Wi-Fi
-as the Mac for the Expo bundle and enable Tailscale on your phone for the NAS API.
+On the Mac, run `pnpm dev:nas` and scan the QR code with your iPhone camera.
+When Tailscale is running on the Mac, the QR uses the Mac's Tailscale IP; the
+phone must be on the same tailnet and does not need the same Wi-Fi. If Tailscale
+is off on the Mac, the QR falls back to Wi-Fi. To force the Wi-Fi QR, run
+`pnpm dev:nas --lan`. Your phone still needs Tailscale for the private NAS API.
 This command does not start another HintDrop backend. For the web dashboard, use
 `pnpm dev:nas --web`; allow the exact localhost web origin in Supabase if you
 test Google OAuth there.

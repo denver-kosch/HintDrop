@@ -57,7 +57,11 @@ export const signInWithGoogle = async () => {
     const redirectTo = web ? window.location.origin + '/' : nativeReturn;
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo, skipBrowserRedirect: true },
+        options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+            queryParams: { prompt: 'select_account' },
+        },
     });
     if (error || !data.url) throw new Error('Could not start Google sign-in. Please try again.');
     const authorizeUrl = new URL(data.url);

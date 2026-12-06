@@ -1,6 +1,5 @@
 import { QueryTypes } from 'sequelize';
 import { ApiError } from '../functions.js';
-import { USE_SUPABASE_AUTH } from '../config.js';
 import { sequelize } from '../models.js';
 import { checkAdultList } from './adultLists.js';
 
@@ -33,7 +32,6 @@ export async function sharingBlocked(first, second, transaction, db = sequelize)
 }
 
 export async function excludeBlockedUsers(userId, db = sequelize) {
-    if (!USE_SUPABASE_AUTH) return [];
     const rows = await db.query(`
         select blocked_id as id from public.user_blocks where blocker_id = $1
         union
@@ -117,25 +115,34 @@ export const blockUser = async (req, res, db = sequelize) => {
         if (users.length !== 2) throw new ApiError(404, 'Account not found.');
         if (fromList && await ownerFromSharedList(db, transaction, userId, listId, true) !== targetId) throw noAccess();
 
-        await db.query(`
-            insert into public.user_blocks (blocker_id, blocked_id)
-            values ($1, $2) on conflict do nothing
-        `, { bind: [userId, targetId], transaction });
-        const removed = await db.query(`
-            update public.userlists member
-            set archived_at = now(), adult_ack_version = null, pinned_at = null, last_opened_at = null, updated_at = now()
-            from public.userlists owner
-            where member.list_id = owner.list_id and owner.role = 'owner' and owner.archived_at is null
-              and member.role in ('viewer', 'editor') and member.archived_at is null
-              and ((owner.user_id = $1 and member.user_id = $2) or (owner.user_id = $2 and member.user_id = $1))
-            returning member.list_id, member.user_id
-        `, { bind: [userId, targetId], type: QueryTypes.SELECT, transaction });
-        for (const membership of removed) {
-            await releaseReservations(db, transaction, membership.user_id, membership.list_id);
-        }
+        await applyBlock(db, transaction, userId, targetId);
         return { status: 200 };
     });
 };
+
+export async function applyBlock(db, transaction, userId, targetId) {
+    await db.query(`
+        insert into public.user_blocks (blocker_id, blocked_id)
+        values ($1, $2) on conflict do nothing
+    `, { bind: [userId, targetId], transaction });
+    const removed = await db.query(`
+        update public.userlists member
+        set archived_at = now(), adult_ack_version = null, pinned_at = null, last_opened_at = null, updated_at = now()
+        from public.userlists owner
+        where member.list_id = owner.list_id and owner.role = 'owner' and owner.archived_at is null
+          and member.role in ('viewer', 'editor') and member.archived_at is null
+          and ((owner.user_id = $1 and member.user_id = $2) or (owner.user_id = $2 and member.user_id = $1))
+        returning member.list_id, member.user_id
+    `, { bind: [userId, targetId], type: QueryTypes.SELECT, transaction });
+    for (const membership of removed) {
+        await releaseReservations(db, transaction, membership.user_id, membership.list_id);
+    }
+    await db.query(`
+        update public.list_share_requests set status = 'closed', resolved_at = now()
+        where status = 'pending' and
+            ((sender_id = $1 and recipient_id = $2) or (sender_id = $2 and recipient_id = $1))
+    `, { bind: [userId, targetId], transaction });
+}
 
 export const unblockUser = async (req, res, db = sequelize) => {
     privateResponse(res);

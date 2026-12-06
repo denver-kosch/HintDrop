@@ -1,5 +1,5 @@
 import { QueryTypes } from 'sequelize';
-import { ApiError } from '../functions.js';
+import { ApiError, profilePhotoFor } from '../functions.js';
 import { List, User, UserList, sequelize } from '../models.js';
 import { sharingBlocked, applyBlock } from './sharingSafety.js';
 
@@ -75,7 +75,7 @@ export const getListRequests = async (req, res) => {
     const [settings, requests] = await Promise.all([
         select(sequelize, 'select list_requests_enabled as enabled from public.users where id = $1', [userId]),
         select(sequelize, `
-            select r.id, u.username, case when l.adult_by_owner or l.adult_by_staff then null else l.name end as name,
+            select r.id, u.id as sender_id, u.username, u.has_pfp, u.pfp_version, case when l.adult_by_owner or l.adult_by_staff then null else l.name end as name,
                    l.adult_by_owner or l.adult_by_staff as adult
             from public.list_share_requests r
             join public.users u on u.id = r.sender_id
@@ -89,7 +89,12 @@ export const getListRequests = async (req, res) => {
             order by r.id desc limit 50
         `, [userId]),
     ]);
-    return { status: 200, content: { enabled: settings[0]?.enabled === true, requests } };
+    return { status: 200, content: {
+        enabled: settings[0]?.enabled === true,
+        requests: requests.map(({ sender_id, has_pfp, pfp_version, ...request }) => ({
+            ...request, profilePic: profilePhotoFor({ id: sender_id, has_pfp, pfp_version }),
+        })),
+    } };
 };
 
 export const setListRequestsEnabled = async (req, res) => {
@@ -121,7 +126,10 @@ export const respondToListRequest = async (req, res) => {
         const users = await select(sequelize, 'select id from public.users where id in ($1, $2) order by id for key share',
             [userId, candidate.sender_id], transaction);
         if (users.length !== 2) throw unavailable();
-        if (decision === 'accept' && !await openList(transaction, candidate.list_id, candidate.sender_id)) throw unavailable();
+        const list = decision === 'accept'
+            ? await openList(transaction, candidate.list_id, candidate.sender_id)
+            : await List.findByPk(candidate.list_id, { transaction, lock: transaction.LOCK.SHARE });
+        if (!list) throw unavailable();
 
         const [request] = await select(sequelize, `
             select sender_id, list_id, role from public.list_share_requests

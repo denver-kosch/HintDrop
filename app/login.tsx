@@ -1,4 +1,5 @@
 import PasswordReset, { type PasswordSaveResult } from '@/components/passwordReset';
+import { SignupGuidelines } from '@/components/communityGuidelines';
 import EmailSignup from '@/components/emailSignup';
 import ScreenHeading from '@/components/screenHeading';
 import { usePendingInvite } from '@/components/pendingInvite';
@@ -83,7 +84,7 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
             {passwordReset ? <Text accessibilityLiveRegion="polite" style={styles.text}>{passwordReset === 'verified' ? 'Password updated and verified. Log in with your new password.'
                 : 'Password saved, but email sign-in could not be verified. Try your new password below.'}</Text> : null}
             <View style={styles.field}>
-                <Text style={styles.text}>Email:</Text>
+                <Text style={styles.text}>Email</Text>
                 <TextInput
                     style={styles.input}
                     keyboardType="email-address"
@@ -94,7 +95,7 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
                 />
             </View>
             <View style={styles.field}>
-                <Text style={styles.text}>Password:</Text>
+                <Text style={styles.text}>Password</Text>
                 <TextInput
                     style={styles.input}
                     secureTextEntry
@@ -105,7 +106,7 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
             </View>
             {emailError ? <Text accessibilityRole="alert" style={styles.errorText}>{emailError}</Text> : null}
             <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={handleSubmit} disabled={googleBusy || emailBusy}>
-                <Text style={styles.buttonText}>Login</Text>
+                <Text style={styles.buttonText}>Log in</Text>
             </TouchableOpacity>
             {supabase ? (
                 <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton}
@@ -137,6 +138,8 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [guidelinesVisible, setGuidelinesVisible] = useState(false);
+    const [guidelinesUnderstood, setGuidelinesUnderstood] = useState(false);
     const [emailStatus, isEmailValid] = useAvailabilityCheck(email, {field: 'email'});
     const [usernameStatus, isUsernameValid] = useAvailabilityCheck(username, {field: 'username'});
 
@@ -153,6 +156,11 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
             return;
         }
         
+        if (!guidelinesUnderstood) {
+            setGuidelinesVisible(true);
+            return;
+        }
+
         await apiCall<AuthResponse>('auth/register', { body: { email, username, password }, method: 'POST', auth: false })
             .then(response => {
                 setEmail('');
@@ -170,7 +178,7 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
     return (
         <View style={styles.form}>
             <View style={styles.field}>
-                <Text style={styles.text}>Email:</Text>
+                <Text style={styles.text}>Email</Text>
                 <TextInput
                     style={styles.input}
                     keyboardType="email-address"
@@ -194,7 +202,7 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
                 <UsernameStatusIndicator status={usernameStatus} />
             </View>
             <View style={styles.field}>
-                <Text style={styles.text}>Password:</Text>
+                <Text style={styles.text}>Password</Text>
                 <TextInput
                     style={styles.input}
                     secureTextEntry
@@ -203,9 +211,16 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
                     onChangeText={setPassword}
                 />
             </View>
+            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setGuidelinesVisible(true)}>
+                <Text style={styles.secondaryButtonText}>{guidelinesUnderstood ? 'Review community guidelines' : 'Read community guidelines'}</Text>
+            </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={handleSubmit}>
                 <Text style={styles.buttonText}>Register</Text>
             </TouchableOpacity>
+            {guidelinesVisible ? <SignupGuidelines onDismiss={() => setGuidelinesVisible(false)} onUnderstand={() => {
+                setGuidelinesUnderstood(true);
+                setGuidelinesVisible(false);
+            }} /> : null}
         </View>
     );
 };
@@ -270,6 +285,18 @@ const LoginPage = () => {
                         {!resettingPassword && (isLogin || !supabase) ? (
                             <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={switchPage}>
                                 <Text style={styles.secondaryButtonText}>{isLogin ? 'Create an account' : 'Back to log in'}</Text>
+                            </TouchableOpacity>
+                        ) : null}
+                        {!resettingPassword && isLogin ? (
+                            <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton}
+                                onPress={() => navigation.navigate('CommunityGuidelines')}>
+                                <Text style={styles.secondaryButtonText}>Community guidelines</Text>
+                            </TouchableOpacity>
+                        ) : null}
+                        {Platform.OS === 'web' && process.env.EXPO_PUBLIC_HINTDROP_WEB_BETA === '1' ? (
+                            <TouchableOpacity accessibilityRole="link" style={styles.secondaryButton}
+                                onPress={() => window.open('/privacy/', '_blank', 'noopener,noreferrer')}>
+                                <Text style={styles.secondaryButtonText}>Privacy notice</Text>
                             </TouchableOpacity>
                         ) : null}
                         {fromGuide ? (

@@ -1,4 +1,5 @@
-import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Image, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { profilePhotoUrl } from '@/services/serverEndpoint';
 import { BackIcon, ForwardIcon } from '@/hooks/icons';
 import type { ListStylesProps } from '@/styles';
 import type { GiftPriority } from '@/types';
@@ -29,18 +30,45 @@ export const CollectionBack = ({ label, styles, onPress }: Pick<ButtonProps, 'la
     </Pressable>
 );
 
-export const CollectionRow = ({ title, subtitle, caption, styles, onPress }: Pick<ButtonProps, 'styles' | 'onPress'> & {
-    title: string; subtitle?: string; caption?: string;
-}) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.tappableCard, pressed && styles.pressed]}>
-        <View style={styles.cardContent}>
-            <Text style={styles.cardTitle}>{title}</Text>
-            {subtitle ? <Text style={styles.muted} numberOfLines={2}>{subtitle}</Text> : null}
-            {caption ? <Text style={styles.caption}>{caption}</Text> : null}
-        </View>
-        <ForwardIcon size={18} color={styles.chevron.color} />
+type Person = { username: string; profilePic?: string | null };
+
+export const PersonAvatar = ({ person, styles }: { person: Person; styles: ListStylesProps }) => (
+    <View style={styles.personAvatar} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={styles.personInitial}>{person.username[0]?.toUpperCase()}</Text>
+        {person.profilePic ? <Image source={{ uri: profilePhotoUrl(person.profilePic) }} style={styles.personPhoto} /> : null}
+    </View>
+);
+
+export const RowActionsButton = ({ label, styles, onPress, disabled = false }: Pick<ButtonProps, 'label' | 'styles' | 'onPress' | 'disabled'>) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
+        disabled={disabled} style={({ pressed }) => [styles.rowActionsButton, (pressed || disabled) && styles.pressed]}
+        onPress={onPress}>
+        <Text style={styles.rowActionsText} accessible={false}>⋯</Text>
     </Pressable>
 );
+
+export const CollectionRow = ({ title, subtitle, caption, person, styles, onPress, onActions }: Pick<ButtonProps, 'styles' | 'onPress'> & {
+    title: string; subtitle?: string; caption?: string; person?: Person; onActions?: () => void;
+}) => {
+    const row = (
+        <Pressable accessibilityRole="button" onPress={onPress}
+            style={({ pressed }) => [onActions ? styles.rowOpenButton : styles.tappableCard, pressed && styles.pressed]}>
+            {person ? <PersonAvatar person={person} styles={styles} /> : null}
+            <View style={styles.cardContent}>
+                <Text style={styles.cardTitle}>{title}</Text>
+                {subtitle ? <Text style={styles.muted} numberOfLines={2}>{subtitle}</Text> : null}
+                {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+            </View>
+            <ForwardIcon size={18} color={styles.chevron.color} />
+        </Pressable>
+    );
+    return onActions ? (
+        <View style={styles.tappableCardWithActions}>
+            {row}
+            <RowActionsButton label={`More actions for ${title}`} styles={styles} onPress={onActions} />
+        </View>
+    ) : row;
+};
 
 export const PRIORITY_LABELS: Record<GiftPriority, string> = { low: 'Like', medium: 'Want', high: 'NEED' };
 export const formatGiftPrice = (value?: number | string | null) => {

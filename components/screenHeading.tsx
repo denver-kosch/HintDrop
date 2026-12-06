@@ -1,13 +1,15 @@
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { HintGlyph, type HintGlyphName } from '@/hooks/icons';
 import { useScreenHeadingStyles } from '@/styles';
 
-export default function ScreenHeading({ title, subtitle, glyph, tone = 'blue', compact = false }: {
+export default function ScreenHeading({ title, subtitle, glyph, tone = 'blue', compact = false, action }: {
     title: string;
     subtitle?: string;
     glyph: HintGlyphName;
     tone?: 'blue' | 'violet';
     compact?: boolean;
+    action?: ReactNode;
 }) {
     const styles = useScreenHeadingStyles();
     const violet = tone === 'violet';
@@ -20,6 +22,7 @@ export default function ScreenHeading({ title, subtitle, glyph, tone = 'blue', c
                 <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle]}>{title}</Text>
                 {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
+            {action}
         </View>
     );
 }

@@ -1,3 +1,5 @@
+import { SignupGuidelines } from '@/components/communityGuidelines';
+import { rememberSignupGuidelines } from '@/services/signupGuidelines';
 import { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { prepareAuthPkce } from '@/services/authPkce';
@@ -15,6 +17,8 @@ export default function EmailSignup({ backToLogin }: EmailSignupProps) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const [guidelinesVisible, setGuidelinesVisible] = useState(false);
+    const [guidelinesUnderstood, setGuidelinesUnderstood] = useState(false);
 
     const sendCode = async () => {
         if (!supabase || busy) return;
@@ -28,6 +32,12 @@ export default function EmailSignup({ backToLogin }: EmailSignupProps) {
             setError('Use at least 8 characters for your password.');
             return;
         }
+
+        if (!guidelinesUnderstood) {
+            setGuidelinesVisible(true);
+            return;
+        }
+        rememberSignupGuidelines(address);
 
         setBusy(true);
         try {
@@ -132,11 +142,19 @@ export default function EmailSignup({ backToLogin }: EmailSignupProps) {
                         <TextInput accessibilityLabel="Password" style={styles.input} value={password} onChangeText={setPassword}
                             secureTextEntry autoComplete="new-password" editable={!busy} />
                     </View>
+                    <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} disabled={busy} onPress={() => setGuidelinesVisible(true)}>
+                        <Text style={styles.secondaryButtonText}>{guidelinesUnderstood
+                            ? 'Review community guidelines' : 'Read community guidelines'}</Text>
+                    </TouchableOpacity>
                     <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={sendCode} disabled={busy}>
                         <Text style={styles.buttonText}>{busy ? 'Please wait…' : 'Send confirmation code'}</Text>
                     </TouchableOpacity>
                 </>
             )}
+            {guidelinesVisible ? <SignupGuidelines onDismiss={() => setGuidelinesVisible(false)} onUnderstand={() => {
+                setGuidelinesUnderstood(true);
+                setGuidelinesVisible(false);
+            }} /> : null}
             {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
             {notice ? <Text accessibilityLiveRegion="polite" style={styles.text}>{notice}</Text> : null}
             <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={backToLogin} disabled={busy}>

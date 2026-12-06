@@ -9,6 +9,10 @@ export const deleteList = async (req) => {
 
 	try {
 		if (!listId) throw new ApiError(400, "No list id provided");
+        const expectedCount = req.body?.expectedGiftCount;
+        if (expectedCount !== undefined && (!Number.isSafeInteger(expectedCount) || expectedCount < 0)) {
+            throw new ApiError(400, "Invalid gift count.");
+        }
 		
 		const user = await User.findByPk(id);
 		if (!user) throw new ApiError(404, "User not found with provided id");
@@ -20,6 +24,10 @@ export const deleteList = async (req) => {
             });
             if (!list || !membership) throw new ApiError(404, "List not found or access denied");
             checkListOpen(list);
+            // Gift creation and deletion both take a lock on this list.
+            if (expectedCount !== undefined && await Gift.count({ where: { list_id: listId }, transaction }) !== expectedCount) {
+                throw new ApiError(409, "The number of gifts changed. Close this menu and try again.", "LIST_GIFT_COUNT_CHANGED");
+            }
             await list.destroy({ transaction });
             return { status: 200, content: { message: "List deleted successfully" } };
         });

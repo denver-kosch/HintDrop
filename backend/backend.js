@@ -3,6 +3,7 @@ import { confirmAdultList } from './api/adultLists.js';
 import { reportList, getReportUpdates, dismissReportUpdate } from './api/listReports.js';
 import { getListAppeal, submitListAppeal, getAppealUpdates, dismissAppealUpdate } from './api/listAppeals.js';
 import { leaveList, listBlockedUsers, blockUser, unblockUser } from './api/sharingSafety.js';
+import { submitFeedback } from './api/feedback.js';
 import { mountAdminRoutes } from './api/admin.js';
 import { mountSelfDeletionRoutes } from './api/selfDeletion.js';
 import { servePhonePreview } from './phonePreview.js';
@@ -20,7 +21,8 @@ import { register, login, requireAuth } from './api/authentication.js';
 import { SERVER_HOST, SERVER_PORT, USE_SUPABASE_AUTH } from './config.js';
 import { readSupabaseProfile, createSupabaseProfile } from './api/supabaseAuth.js';
 import { profilePhotoDirectory } from './giftPhotos.js';
-import { createList, addToList, shareList } from './api/create.js';
+import { createList, addToList } from './api/create.js';
+import { getListRequests, respondToListRequest, sendListRequest, setListRequestsEnabled } from './api/listRequests.js';
 import { getLists, getList, getProfileInfo, checkKey, getGift, getGiftPhoto, findUsers, getListMembers, getReservedGifts } from './api/read.js';
 import { updateList, setListPin, updateGift, updateUser, updateProfilePic, updateUserPassword, reserveGift, unreserveGift, setGiftPurchased } from './api/update.js';
 import { deleteList, deleteGift, deleteUser, revokeListAccess } from './api/delete.js';
@@ -106,15 +108,13 @@ if (USE_SUPABASE_AUTH) {
     app.delete('/users/me/report-updates/:id', requireAuth, asyncHandler((req, res) => dismissReportUpdate(req, res)));
     app.get('/users/me/appeal-updates', requireAuth, asyncHandler(getAppealUpdates));
     app.delete('/users/me/appeal-updates/:id', requireAuth, asyncHandler(dismissAppealUpdate));
-    app.get('/users/me/blocked', requireAuth, asyncHandler((req, res) => listBlockedUsers(req, res)));
-    app.post('/users/me/blocked', requireAuth, asyncHandler((req, res) => blockUser(req, res)));
-    app.delete('/users/me/blocked/:userId', requireAuth, asyncHandler((req, res) => unblockUser(req, res)));
 } else {
 	app.post('/auth/register', asyncHandler(register));
 	app.post('/auth/login', asyncHandler(login));
 }
 
 // User routes
+app.post('/feedback', requireAuth, asyncHandler((req, res) => submitFeedback(req, res)));
 app.get('/users/me', requireAuth, asyncHandler(getProfileInfo));
 
 app.get('/users/find', requireAuth, asyncHandler(findUsers));
@@ -138,10 +138,10 @@ app.post('/lists', requireAuth, asyncHandler(createList));
 app.get('/lists/:listId', requireAuth, asyncHandler(getList));
 if (USE_SUPABASE_AUTH) {
     app.post('/lists/:listId/report', requireAuth, asyncHandler((req, res) => reportList(req, res)));
-    app.delete('/lists/:listId/membership', requireAuth, asyncHandler((req, res) => leaveList(req, res)));
     app.get('/lists/:listId/appeal', requireAuth, asyncHandler(getListAppeal));
     app.post('/lists/:listId/appeal', requireAuth, asyncHandler((req, res) => submitListAppeal(req, res)));
 }
+app.delete('/lists/:listId/membership', requireAuth, asyncHandler((req, res) => leaveList(req, res)));
 app.post('/lists/:listId/confirm-adult', requireAuth, asyncHandler(confirmAdultList));
 
 app.patch('/lists/:listId', requireAuth, asyncHandler(updateList));
@@ -151,7 +151,16 @@ app.delete('/lists/:listId', requireAuth, asyncHandler(deleteList));
 
 app.post('/lists/:listId/gifts', requireAuth, upload.single('image'), asyncHandler(addToList));
 
-app.post('/lists/:listId/share', requireAuth, asyncHandler(shareList));
+app.get('/users/me/blocked', requireAuth, asyncHandler((req, res) => listBlockedUsers(req, res)));
+app.post('/users/me/blocked', requireAuth, asyncHandler((req, res) => blockUser(req, res)));
+app.delete('/users/me/blocked/:userId', requireAuth, asyncHandler((req, res) => unblockUser(req, res)));
+app.get('/users/me/list-requests', requireAuth, asyncHandler(getListRequests));
+app.patch('/users/me/list-requests', requireAuth, asyncHandler(setListRequestsEnabled));
+app.patch('/users/me/list-requests/:id', requireAuth, asyncHandler(respondToListRequest));
+app.post('/lists/:listId/share-requests', requireAuth, asyncHandler(sendListRequest));
+app.post('/lists/:listId/share', requireAuth, asyncHandler(() => {
+    throw new ApiError(409, 'Update HintDrop to send a list request.');
+}));
 app.get('/lists/:listId/invites', requireAuth, asyncHandler(getListInvites));
 app.post('/lists/:listId/invites', requireAuth, asyncHandler(createListInvite));
 app.delete('/lists/:listId/invites/:inviteId', requireAuth, asyncHandler(revokeListInvite));

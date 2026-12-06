@@ -2,9 +2,11 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
-import { CollectionBack, CollectionButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
+import { CollectionBack, CollectionButton, RowActionsButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
 import { useAppNavigation } from '@/hooks/appNav';
+import QuickActionModal from '@/components/modals/quickActionModal';
 import { HintGlyph } from '@/hooks/icons';
+import ScreenHeading from '@/components/screenHeading';
 import apiCall from '@/services/apiCall';
 import { getGiftPhoto } from '@/services/giftPhoto';
 import { useGiftDetailStyles } from '@/styles';
@@ -23,8 +25,8 @@ const GiftDetailsPage = () => {
     const [loadError, setLoadError] = useState('');
     const [actionError, setActionError] = useState('');
     const [photoUri, setPhotoUri] = useState<string>();
-    const [confirmDelete, setConfirmDelete] = useState(false);
-    const [deleting, setDeleting] = useState(false);
+    const [photoStatus, setPhotoStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+    const [giftActionsOpen, setGiftActionsOpen] = useState(false);
     const [retry, setRetry] = useState(0);
 
     useFocusEffect(useCallback(() => {
@@ -33,6 +35,7 @@ const GiftDetailsPage = () => {
         setLoadError('');
         setGift(null);
         setPhotoUri(undefined);
+        setPhotoStatus('loading');
         apiCall<{ gift: Gift; role: string; is_closed?: boolean }>(`gifts/${id}`, { signal: controller.signal })
             .then(result => {
                 if (controller.signal.aborted) return;
@@ -42,7 +45,7 @@ const GiftDetailsPage = () => {
                 if (result.gift.has_image) {
                     void getGiftPhoto(id, controller.signal)
                         .then(uri => { if (!controller.signal.aborted) setPhotoUri(uri); })
-                        .catch(() => { /* Keep gift details available if the photo cannot load. */ });
+                        .catch(() => { if (!controller.signal.aborted) setPhotoStatus('error'); });
                 }
             })
             .catch(error => {
@@ -56,17 +59,8 @@ const GiftDetailsPage = () => {
     }, [id, retry]));
 
     const deleteGift = async () => {
-        if (deleting) return;
-        setDeleting(true);
-        setActionError('');
-        try {
-            await apiCall(`gifts/${id}`, { method: 'DELETE' });
-            navigation.goBack();
-        } catch (err) {
-            setActionError(err instanceof Error ? err.message : "Couldn't delete the gift");
-        } finally {
-            setDeleting(false);
-        }
+        await apiCall(`gifts/${id}`, { method: 'DELETE' });
+        navigation.goBack();
     };
 
     const changeReservation = async () => {
@@ -129,10 +123,10 @@ const GiftDetailsPage = () => {
             <ScrollView style={styles.container} contentContainerStyle={styles.content}>
                 <View style={styles.intro}>
                     <CollectionBack label="Back to list" styles={styles} onPress={() => navigation.goBack()} />
-                    <View style={styles.giftTitleRow}>
-                        <View style={styles.giftMark}><HintGlyph name="box" color={styles.giftMarkColor.color} size={21} /></View>
-                        <Text accessibilityRole="header" style={styles.giftTitle}>{gift?.name || 'Gift details'}</Text>
-                    </View>
+                    <ScreenHeading title={gift?.name || 'Gift details'} glyph="box" tone="violet"
+                        action={gift && canRemove && !loading && !loadError ? (
+                            <RowActionsButton label="More gift actions" styles={styles} onPress={() => setGiftActionsOpen(true)} />
+                        ) : null} />
                 </View>
                 {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gift" /> : loadError ? (
                     <View style={styles.card}>
@@ -141,9 +135,23 @@ const GiftDetailsPage = () => {
                     </View>
                 ) : gift ? (
                     <>
-                        {photoUri ? (
-                            <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="contain" accessibilityLabel="Gift photo"
-                                onError={() => setPhotoUri(undefined)} />
+                        {gift.has_image ? (
+                            <View style={styles.giftPhotoFrame}>
+                                {photoStatus !== 'loaded' ? (
+                                    <>
+                                        <HintGlyph name="image" color={styles.muted.color} size={28} />
+                                        <Text style={styles.muted} accessibilityLiveRegion="polite">
+                                            {photoStatus === 'loading' ? 'Loading photo…' : 'Photo unavailable'}
+                                        </Text>
+                                    </>
+                                ) : null}
+                                {photoUri && photoStatus !== 'error' ? (
+                                    <Image source={{ uri: photoUri }} resizeMode="contain"
+                                        style={[styles.giftPhoto, photoStatus === 'loading' && styles.giftPhotoHidden]}
+                                        accessible={photoStatus === 'loaded'} accessibilityLabel="Gift photo"
+                                        onLoad={() => setPhotoStatus('loaded')} onError={() => setPhotoStatus('error')} />
+                                ) : null}
+                            </View>
                         ) : null}
                         <View style={styles.card}>
                             <View style={styles.metaRow}>
@@ -190,24 +198,17 @@ const GiftDetailsPage = () => {
                                     ) : null}
                                 </View>
                             ) : null}
-                            {canEdit && !confirmDelete ? <CollectionButton label="Edit gift" styles={styles}
+                            {canEdit ? <CollectionButton label="Edit gift" styles={styles}
                                 onPress={() => navigation.navigate('AddGift', { editGift: gift })} /> : null}
-                            {canRemove && (confirmDelete ? (
-                                <View style={styles.card}>
-                                    <Text style={styles.cardTitle}>Delete this gift?</Text>
-                                    <Text style={styles.muted}>This removes it from the list.</Text>
-                                    <View style={styles.secondaryRow}>
-                                        <CollectionButton label="Keep gift" styles={styles} style={styles.rowAction} disabled={deleting}
-                                            onPress={() => { setConfirmDelete(false); setActionError(''); }} />
-                                        <CollectionButton label={deleting ? 'Deleting…' : 'Delete gift'} tone="danger" styles={styles}
-                                            style={styles.rowAction} disabled={deleting} onPress={deleteGift} />
-                                    </View>
-                                </View>
-                            ) : <CollectionButton label="Delete gift…" tone="quietDanger" styles={styles} onPress={() => setConfirmDelete(true)} />)}
                         </View>
                     </>
                 ) : null}
             </ScrollView>
+            {giftActionsOpen && gift && canRemove && !loading && !loadError ? (
+                <QuickActionModal title={gift.name || 'Gift'} action="Delete gift"
+                    question="Delete this gift?" detail="This removes it from the list."
+                    onClose={() => setGiftActionsOpen(false)} onConfirm={deleteGift} />
+            ) : null}
         </SafeAreaView>
     );
 };

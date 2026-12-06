@@ -4,6 +4,7 @@ import { ActivityIndicator, SectionList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { CollectionButton, CollectionRow } from '@/components/collectionControls';
+import QuickActionModal from '@/components/modals/quickActionModal';
 import { useAppNavigation } from '@/hooks/appNav';
 import { useToken } from '@/hooks/storeHooks';
 import apiCall from '@/services/apiCall';
@@ -13,7 +14,8 @@ import type { List } from '@/types';
 
 type RemovedListNotice = { id: string };
 
-type Lists = { owned: List[]; shared: List[] };
+type ListRow = List & { membership?: { pinned_at?: string | null }; needs_adult_confirmation?: boolean };
+type Lists = { owned: ListRow[]; shared: ListRow[] };
 const EMPTY_LISTS: Lists = { owned: [], shared: [] };
 
 const ListsPage = () => {
@@ -27,11 +29,13 @@ const ListsPage = () => {
     const [dismissing, setDismissing] = useState<string>();
     const [noticeError, setNoticeError] = useState('');
     const [retry, setRetry] = useState(0);
+    const [actionList, setActionList] = useState<{ list: ListRow; owned: boolean }>();
 
     useFocusEffect(useCallback(() => {
         if (!token) {
             setLists(EMPTY_LISTS);
             setNotices([]);
+            setActionList(undefined);
             setNoticeError('');
             setLoading(false);
             setError('');
@@ -40,7 +44,7 @@ const ListsPage = () => {
         const controller = new AbortController();
         setLoading(true);
         setError('');
-        apiCall<{ lists: Lists }>('lists', { signal: controller.signal })
+        apiCall<{ lists: Lists }>('lists', { signal: controller.signal, body: { include: 'gift-counts' } })
             .then(result => { if (!controller.signal.aborted) setLists(result.lists); })
             .catch(() => { if (!controller.signal.aborted) setError("Couldn't load your lists."); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -67,6 +71,42 @@ const ListsPage = () => {
         }
     };
 
+    const removeList = async () => {
+        if (!actionList) return;
+        const { list, owned } = actionList;
+        try {
+            await apiCall(owned ? `lists/${list.id}` : `lists/${list.id}/membership`, {
+                method: 'DELETE',
+                ...(owned && list.gift_count !== undefined ? { body: { expectedGiftCount: list.gift_count } } : {}),
+            });
+            setLists(current => owned
+                ? { ...current, owned: current.owned.filter(entry => entry.id !== list.id) }
+                : { ...current, shared: current.shared.filter(entry => entry.id !== list.id) });
+        } catch (err) {
+            if (err instanceof Error && 'code' in err && err.code === 'LIST_GIFT_COUNT_CHANGED') {
+                setRetry(value => value + 1);
+            }
+            throw err;
+        }
+    };
+
+    const togglePin = async () => {
+        if (!actionList) return;
+        const { list, owned } = actionList;
+        const { pinned_at } = await apiCall<{ pinned_at: string | null }>(`lists/${list.id}/pin`, {
+            method: 'PATCH', body: { pinned: !list.membership?.pinned_at },
+        });
+        const section = owned ? 'owned' : 'shared';
+        setLists(current => ({ ...current, [section]: current[section].map(entry => entry.id === list.id
+            ? { ...entry, membership: { ...entry.membership, pinned_at } } : entry) }));
+    };
+
+    const actionName = actionList?.list.name || 'this list';
+    const giftCount = actionList?.list.gift_count;
+    const deleteQuestion = giftCount
+        ? `Delete ${actionName} and its ${giftCount} ${giftCount === 1 ? 'gift' : 'gifts'}?`
+        : `Delete ${actionName}?`;
+
     const sections = !token || loading || error ? [] : [
         { key: 'owned', title: 'Your lists', data: lists.owned, empty: 'No lists yet. Create one to start adding gifts.' },
         { key: 'shared', title: 'Shared with you', data: lists.shared, empty: 'Lists other people share with you will appear here.' },
@@ -84,7 +124,10 @@ const ListsPage = () => {
                     <View style={styles.intro}>
                         <ScreenHeading title="Lists" glyph="list" subtitle="Your wishlists and the ones shared with you." />
                         {token ? <CollectionButton label="+ New list" styles={styles} tone="primary" onPress={() => navigation.navigate('CreateList')} /> : null}
-                        <CollectionButton label="Join with an invite" styles={styles} onPress={() => navigation.navigate('JoinList')} />
+                        <View style={styles.secondaryRow}>
+                            {token ? <CollectionButton label="List requests" styles={styles} style={styles.rowAction} onPress={() => navigation.navigate('ListRequests')} /> : null}
+                            <CollectionButton label="Join with an invite" styles={styles} style={styles.rowAction} onPress={() => navigation.navigate('JoinList')} />
+                        </View>
                         {token && notices.map(notice => (
                             <View key={notice.id} style={styles.card}>
                                 <Text style={styles.muted}>A shared list was removed because its owner's account was deleted.</Text>
@@ -114,14 +157,27 @@ const ListsPage = () => {
                 )}
                 renderItem={({ item, section }) => (
                     <CollectionRow title={item.name || 'Untitled list'} subtitle={item.description}
+                        person={section.key === 'shared' && item.owner ? { username: item.owner, profilePic: item.ownerProfilePic } : undefined}
                         caption={[item.is_closed ? 'Closed' : item.is_adult ? '18+' : null, section.key === 'shared' && item.owner ? `By ${item.owner}` : null]
                             .filter(Boolean).join(' · ') || undefined}
-                        styles={styles} onPress={() => navigation.navigate('ListDetail', { id: item.id })} />
+                        styles={styles} onPress={() => navigation.navigate('ListDetail', { id: item.id })}
+                        onActions={item.is_closed ? undefined : () => setActionList({ list: item, owned: section.key === 'owned' })} />
                 )}
                 renderSectionFooter={({ section }) => section.data.length === 0 ? (
                     <View style={styles.card}><Text style={styles.muted}>{section.empty}</Text></View>
                 ) : null}
             />
+            {token && actionList ? (
+                <QuickActionModal title={actionName} action={actionList.owned ? 'Delete list' : 'Leave shared list'}
+                    quickAction={actionList.list.needs_adult_confirmation ? undefined : {
+                        label: actionList.list.membership?.pinned_at ? 'Unpin list' : 'Pin to Home', run: togglePin,
+                    }}
+                    question={actionList.owned ? deleteQuestion : `Leave ${actionName}?`}
+                    detail={actionList.owned ? (giftCount === 0 ? "This list is empty. It will be removed for everyone."
+                        : "This removes the list and all its gifts for everyone it was shared with.")
+                        : "This removes the list from your account and releases any gifts you reserved on it."}
+                    onClose={() => setActionList(undefined)} onConfirm={removeList} />
+            ) : null}
         </SafeAreaView>
     );
 };

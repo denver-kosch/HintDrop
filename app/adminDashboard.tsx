@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AdminFeedback from '@/components/adminFeedback';
+import AdminStrikes from '@/components/adminStrikes';
 import AdminListSafety from '@/components/adminListSafety';
 import ScreenHeading from '@/components/screenHeading';
 import { useAppNavigation } from '@/hooks/appNav';
@@ -22,7 +24,7 @@ type DeletionReview = {
     id: number; account: Account; reason: string; created_at: string;
     requested_by_user_id: number; requested_by_username: string | null;
 };
-type AdminTab = 'accounts' | 'listSafety' | 'requests' | 'activity';
+type AdminTab = 'accounts' | 'listSafety' | 'feedback' | 'strikes' | 'requests' | 'activity';
 type AdminStyles = ReturnType<typeof useAdminStyles>;
 const roleLabel = { user: 'User', admin: 'Admin', superadmin: 'Superadmin' };
 const eventLabel = { grant_admin: 'Granted admin access', revoke_admin: 'Removed admin access', delete_account: 'Deleted account',
@@ -105,7 +107,7 @@ export default function AdminDashboard() {
                 setRole(data.role);
                 setCanDelete(data.canDelete);
                 if (data.role !== 'superadmin') {
-                    setTab(current => current === 'listSafety' ? current : 'accounts');
+                    setTab(current => current === 'listSafety' || current === 'feedback' || current === 'strikes' ? current : 'accounts');
                     setAccount(undefined);
                     setPreview(undefined);
                     setReview(undefined);
@@ -129,7 +131,7 @@ export default function AdminDashboard() {
     }, [web, token, goHome]);
 
     useEffect(() => {
-        if (!role || !token || tab === 'listSafety') return;
+        if (!role || !token || tab === 'listSafety' || tab === 'feedback' || tab === 'strikes') return;
         const controller = new AbortController();
         const signal = controller.signal;
         setLoading(true);
@@ -465,12 +467,16 @@ export default function AdminDashboard() {
                     {!web || !supabase || !token ? null
                         : checking ? <ActivityIndicator accessibilityLabel="Checking staff access" /> : role ? (
                             <>
-                                <View style={styles.controls}>
+                                <View style={styles.tabs}>
                                     {tabButton('accounts', 'Accounts')}
                                     {tabButton('listSafety', 'List safety')}
+                                    {tabButton('feedback', 'Feedback')}
+                                    {tabButton('strikes', 'Strikes')}
                                     {role === 'superadmin' ? <>{tabButton('requests', 'Requests')}{tabButton('activity', 'Activity')}</> : null}
                                 </View>
-                                {tab === 'listSafety' ? <AdminListSafety superadmin={role === 'superadmin'} /> : tab === 'activity' && role === 'superadmin' ? (
+                                {tab === 'strikes' ? <AdminStrikes superadmin={role === 'superadmin'} />
+                                    : tab === 'feedback' ? <AdminFeedback onAccessDenied={goHome} />
+                                    : tab === 'listSafety' ? <AdminListSafety superadmin={role === 'superadmin'} /> : tab === 'activity' && role === 'superadmin' ? (
                                     <View style={styles.card}>
                                         <View style={styles.headerRow}>
                                             <Text accessibilityRole="header" style={styles.title}>Recent admin activity</Text>

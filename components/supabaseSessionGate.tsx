@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, AppState, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
+import { SignupGuidelines } from '@/components/communityGuidelines';
+import { clearSignupGuidelines, understoodSignupGuidelines } from '@/services/signupGuidelines';
 import ScreenHeading from '@/components/screenHeading';
 import { clearAdminPath } from '@/services/adminPath';
 import apiCall, { onAccountSuspended } from '@/services/apiCall';
@@ -37,6 +39,8 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
     const [saving, setSaving] = useState(false);
     const saveRequest = useRef<AbortController | undefined>(undefined);
     const [saveError, setSaveError] = useState('');
+    const [guidelinesVisible, setGuidelinesVisible] = useState(false);
+    const [understoodAccount, setUnderstoodAccount] = useState<string>();
     const accountId = session?.user.id;
 
     useEffect(() => onAccountSuspended(token => {
@@ -81,6 +85,7 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
         logout();
         setEntry(undefined);
         setUsername('');
+        setGuidelinesVisible(false);
         setSaveError('');
         setSaving(false);
         const current = latestSession.current;
@@ -121,6 +126,10 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
             setSaveError('Use 5 to 32 letters, numbers, or underscores.');
             return;
         }
+        if (understoodAccount !== current.user.id && !understoodSignupGuidelines(current.user.email)) {
+            setGuidelinesVisible(true);
+            return;
+        }
         const controller = new AbortController();
         saveRequest.current = controller;
         setSaving(true);
@@ -129,6 +138,8 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
             const { profile } = await profileRequest(current, controller.signal, name);
             const latest = latestSession.current;
             if (!profile || controller.signal.aborted || latest?.user.id !== current.user.id) return;
+            clearSignupGuidelines();
+            setUnderstoodAccount(undefined);
             applyProfile(profile);
             setAuthToken(latest.access_token);
             setEntry({ accountId: latest.user.id, profile });
@@ -144,6 +155,8 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
 
     const cancel = async () => {
         if (!supabase) return;
+        clearSignupGuidelines();
+        setUnderstoodAccount(undefined);
         const { error } = await supabase.auth.signOut({ scope: 'local' });
         if (error) Alert.alert('Could not log out', error.message);
     };
@@ -181,6 +194,11 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
                                         <TextInput accessibilityLabel="Username" style={styles.input} value={username} onChangeText={setUsername}
                                             autoCapitalize="none" autoCorrect={false} maxLength={32} editable={!saving} />
                                         {saveError ? <Text accessibilityRole="alert" style={styles.errorText}>{saveError}</Text> : null}
+                                        <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} disabled={saving}
+                                            onPress={() => setGuidelinesVisible(true)}>
+                                            <Text style={styles.secondaryButtonText}>{(understoodAccount === accountId
+                                                || understoodSignupGuidelines(session?.user.email)) ? 'Review community guidelines' : 'Read community guidelines'}</Text>
+                                        </TouchableOpacity>
                                         <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={saveUsername} disabled={saving}>
                                             <Text style={styles.buttonText}>{saving ? 'Saving…' : 'Continue'}</Text>
                                         </TouchableOpacity>
@@ -194,6 +212,10 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
                     )}
                 </View>
             </ScrollView>
+            {guidelinesVisible ? <SignupGuidelines onDismiss={() => setGuidelinesVisible(false)} onUnderstand={() => {
+                setUnderstoodAccount(accountId);
+                setGuidelinesVisible(false);
+            }} /> : null}
         </SafeAreaView>
     );
 };

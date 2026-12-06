@@ -2,6 +2,7 @@ import { QueryTypes } from 'sequelize';
 import { ApiError } from '../functions.js';
 import { sequelize } from '../models.js';
 import { checkListOpen } from './adultLists.js';
+import { recordListStrike } from './moderationStrikes.js';
 
 const reasons = ['unmarked_adult', 'unsafe', 'spam', 'other'];
 
@@ -66,28 +67,35 @@ export function mountAdminListReports(app, { authorized, db, readTargetId }) {
     app.patch('/admin/api/list-reports/:id', authorized(async (req, actor) => {
         const id = readTargetId(req.params.id);
         const decision = req.body?.decision;
-        if (decision !== 'close_list' && decision !== 'dismiss') throw new ApiError(400, 'Choose a report decision.');
+        if (!['close_list', 'dismiss', 'confirm_violation'].includes(decision)) throw new ApiError(400, 'Choose a report decision.');
 
         return db.transaction(async transaction => {
             const [reporter] = await db.query(`
-                select u.id from public.users u join public.list_reports r on r.reporter_user_id = u.id
+                select u.id, m.user_id as owner_id
+                from public.list_reports r
+                join public.users u on u.id = r.reporter_user_id
+                join public.userlists m on m.list_id = r.list_id and m.role = 'owner' and m.archived_at is null
+                join public.users owner on owner.id = m.user_id
                 where r.id = $1 and r.reviewed_at is null and ($3::boolean or r.reporter_user_id <> $2)
-                for key share of u
+                for key share of u, owner
             `, { bind: [id, actor.id, actor.role === 'superadmin'], type: QueryTypes.SELECT, transaction });
             if (!reporter) throw new ApiError(404, 'This report is no longer available for review.');
             // Lock the list before changing the report, as submission also locks the list first.
             const [target] = await db.query(`
-                select l.id from public.lists l join public.list_reports r on r.list_id = l.id
+                select l.id, l.closed_at from public.lists l join public.list_reports r on r.list_id = l.id
                 where r.id = $1 and r.reviewed_at is null and ($3::boolean or r.reporter_user_id <> $2)
                 for update of l
             `, { bind: [id, actor.id, actor.role === 'superadmin'], type: QueryTypes.SELECT, transaction });
             if (!target) throw new ApiError(404, 'This report is no longer available for review.');
+            if (decision === 'confirm_violation' && target.closed_at) {
+                throw new ApiError(409, 'This list is already closed. Resolve the report as closed.');
+            }
 
             const [report] = await db.query(`
                 update public.list_reports
                 set reviewed_at = now(), reviewed_by_user_id = $1, decision = $3, details = null
                 where id = $2 and reviewed_at is null and ($4::boolean or reporter_user_id <> $1)
-                returning reporter_user_id
+                returning reporter_user_id, reason, created_at
             `, { bind: [actor.id, id, decision, actor.role === 'superadmin'], type: QueryTypes.SELECT, transaction });
             if (!report) throw new ApiError(404, 'This report is no longer available for review.');
             if (decision === 'close_list') {
@@ -99,6 +107,11 @@ export function mountAdminListReports(app, { authorized, db, readTargetId }) {
                     await db.query('delete from public.list_invites where list_id = $1 and used_at is null',
                         { bind: [target.id], transaction });
                 }
+            }
+            if (decision !== 'dismiss' && !target.closed_at) {
+                await recordListStrike(db, transaction, {
+                    listId: target.id, ownerId: reporter.owner_id, reportId: id, report, outcome: decision, actorId: actor.id,
+                });
             }
             await db.query('insert into public.list_report_updates (reporter_user_id, decision) values ($1, $2)',
                 { bind: [report.reporter_user_id, decision], transaction });

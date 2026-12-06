@@ -1,5 +1,5 @@
 import { profilePhotoUrl } from '@/services/serverEndpoint';
-import { Alert, Text, View, Image, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { Alert, Text, View, Image, TouchableOpacity, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import ScreenHeading from '@/components/screenHeading';
 import { ForwardIcon, HintGlyph, type HintGlyphName } from '@/hooks/icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import NotificationsModal from '@/components/modals/notificationsModal';
 import PasswordModal from '@/components/modals/editPasswordModal';
 import EmailPasswordModal from '@/components/modals/emailPasswordModal';
 import DeleteAccountModal from '@/components/modals/deleteAccountModal';
+import FeedbackModal from '@/components/modals/feedbackModal';
 import BlockedUsersModal from '@/components/modals/blockedUsersModal';
 import { applyProfile, logout as lo } from '@/services/storeFuncs';
 import { useProfile, useToken } from '@/hooks/storeHooks';
@@ -33,6 +34,7 @@ const ProfilePage = () => {
 	const [passwordModalVisible, setPasswordModalVisible] = useState(false);
 	const [deleteAccountVisible, setDeleteAccountVisible] = useState(false);
 	const [blockedUsersVisible, setBlockedUsersVisible] = useState(false);
+	const [feedbackVisible, setFeedbackVisible] = useState(false);
 	const [canDeleteAccount, setCanDeleteAccount] = useState(false);
 	
 
@@ -88,10 +90,10 @@ const ProfilePage = () => {
 	const settings: { label: string; glyph: HintGlyphName; onPress: () => void }[] = [
 		{ label: 'Edit profile', glyph: 'pencil', onPress: () => setEditModalVisible(true) },
 		{ label: 'Notification settings', glyph: 'bell', onPress: () => setNotificationsModalVisible(true) },
+		{ label: 'Blocked users', glyph: 'lock', onPress: () => setBlockedUsersVisible(true) },
 	];
 	if (supabase) settings.push(
 		{ label: 'Email password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) },
-		{ label: 'Blocked users', glyph: 'lock', onPress: () => setBlockedUsersVisible(true) },
 	);
 	else settings.push({ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) });
 	const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ');
@@ -144,21 +146,43 @@ const ProfilePage = () => {
 							<Text style={styles.settingsText}>Help me get started</Text>
 							<ForwardIcon color={styles.profileHandle.color} size={17} />
 						</TouchableOpacity>
-					</View>
-					{canDeleteAccount && profile.username ? (
-						<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setDeleteAccountVisible(true)}>
-							<Text style={styles.signOutText}>Delete account</Text>
+						<TouchableOpacity accessibilityRole="button" style={styles.settingsRow} onPress={() => navigation.navigate('CommunityGuidelines')}>
+							<View style={styles.settingsIcon}><HintGlyph name="check" color={styles.profileAccent.color} size={17} /></View>
+							<Text style={styles.settingsText}>Community guidelines</Text>
+							<ForwardIcon color={styles.profileHandle.color} size={17} />
 						</TouchableOpacity>
-					) : null}
-					<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={logout}>
-						<Text style={styles.signOutText}>Log out</Text>
-					</TouchableOpacity>
+						{Platform.OS === 'web' && process.env.EXPO_PUBLIC_HINTDROP_WEB_BETA === '1' ? (
+							<TouchableOpacity accessibilityRole="link" style={styles.settingsRow}
+								onPress={() => window.open('/privacy/', '_blank', 'noopener,noreferrer')}>
+								<View style={styles.settingsIcon}><HintGlyph name="list" color={styles.profileAccent.color} size={17} /></View>
+								<Text style={styles.settingsText}>Privacy notice</Text>
+								<ForwardIcon color={styles.profileHandle.color} size={17} />
+							</TouchableOpacity>
+						) : null}
+						<TouchableOpacity accessibilityRole="button" style={styles.settingsRow} onPress={() => setFeedbackVisible(true)}>
+							<View style={styles.settingsIcon}><HintGlyph name="pencil" color={styles.profileAccent.color} size={17} /></View>
+							<Text style={styles.settingsText}>Send feedback</Text>
+							<ForwardIcon color={styles.profileHandle.color} size={17} />
+						</TouchableOpacity>
+					</View>
+					<View style={styles.settingsContainer}>
+						<Text style={styles.settingsHeading} accessibilityRole="header">Account actions</Text>
+						<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={logout}>
+							<Text style={styles.secondaryButtonText}>Log out</Text>
+						</TouchableOpacity>
+						{canDeleteAccount && profile.username ? (
+							<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setDeleteAccountVisible(true)}>
+								<Text style={styles.deleteAccountText}>Delete account</Text>
+							</TouchableOpacity>
+						) : null}
+					</View>
 				</View>
 				<PFPModal visible={pfpMdalVisible} onClose={() => setPfpModalVisible(false)} fetchProfile={fetchProfile} />
 				<EditProfileModal visible={editModalVisible} onClose={() => setEditModalVisible(false)} profile={profile} fetchProfile={fetchProfile} />
 				<NotificationsModal visible={notificationsModalVisible} onClose={() => setNotificationsModalVisible(false)} />
 				{passwordModalVisible && (supabase ? <EmailPasswordModal onClose={() => setPasswordModalVisible(false)} />
 					: <PasswordModal visible onClose={() => setPasswordModalVisible(false)} />)}
+				{feedbackVisible ? <FeedbackModal onClose={() => setFeedbackVisible(false)} /> : null}
 				{blockedUsersVisible ? <BlockedUsersModal onClose={() => setBlockedUsersVisible(false)} /> : null}
 				{deleteAccountVisible && profile.username ? <DeleteAccountModal username={profile.username}
 					onClose={() => setDeleteAccountVisible(false)} onDeleted={() => {

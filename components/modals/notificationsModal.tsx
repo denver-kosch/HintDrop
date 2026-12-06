@@ -26,7 +26,7 @@ const NotificationsModal: React.FC<NotificationsModalProps> = ({ visible, onClos
 		<ListModalFrame visible={visible} title="Notification settings" glyph="bell" onClose={onClose}>
 			<View style={styles.toggleCard}>
 				<View style={styles.toggleCopy}>
-					<Text style={styles.label}>Allow notifications</Text>
+					<Text style={styles.label}>Allow notifications (WIP)</Text>
 					<Text style={styles.hint}>{notifications_enabled ? 'Notifications are on.' : 'Notifications are off.'}</Text>
 				</View>
 				<Switch accessibilityLabel="Allow notifications" value={notifications_enabled} onValueChange={changeEnabled}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { formatGiftPrice } from '@/components/collectionControls';
 import AdminListReports, { type ListReport } from '@/components/adminListReports';
+import AdminUserReports from '@/components/adminUserReports';
 import AdminListAppeals, { type ListAppeal } from '@/components/adminListAppeals';
 import { listReportReasons } from '@/services/listReportReasons';
 import apiCall from '@/services/apiCall';
@@ -135,9 +136,10 @@ export default function AdminListSafety({ superadmin }: { superadmin: boolean })
         setNotice('');
     };
 
-    const decide = async (decision: 'close_list' | 'dismiss' | 'reopen' | 'uphold') => {
+    const decide = async (decision: 'close_list' | 'dismiss' | 'confirm_violation' | 'reopen' | 'uphold') => {
         if (busy || (!report && !appeal)) return;
-        if (decision === 'close_list' && !window.confirm('Close this list? Recipients will lose access but its contents will be kept.')) return;
+        if (decision === 'close_list' && !window.confirm('Resolve this report as closed? Closing hides the list from recipients and may record a strike if this is a new incident.')) return;
+        if (decision === 'confirm_violation' && !window.confirm('Confirm this violation? The list will stay open. A new incident will count as one strike.')) return;
         if (decision === 'reopen' && !window.confirm('Reopen this list? People who still have shared access will be able to see it again.')) return;
         setBusy(true);
         setError('');
@@ -151,6 +153,7 @@ export default function AdminListSafety({ superadmin }: { superadmin: boolean })
             setNotice({
                 close_list: 'List closed. The reporter will see an update on Home.',
                 dismiss: 'Report dismissed. The reporter will see an update on Home.',
+                confirm_violation: 'Violation confirmed. The list is still open.',
                 reopen: 'Appeal approved. The list is open again.',
                 uphold: 'Appeal denied. The list stays closed.',
             }[decision]);
@@ -213,6 +216,8 @@ export default function AdminListSafety({ superadmin }: { superadmin: boolean })
                             <Text style={styles.muted}>The reporter will get an in-app update. Closing keeps the list and gifts but hides them from recipients.</Text>
                             <View style={styles.controls}>
                                 <ReviewButton styles={styles} disabled={busy || !contents} onPress={() => decide('dismiss')}>Dismiss report</ReviewButton>
+                                {!closed ? <ReviewButton styles={styles} disabled={busy || !contents}
+                                    onPress={() => decide('confirm_violation')}>Confirm violation without closing</ReviewButton> : null}
                                 <ReviewButton styles={styles} disabled={busy || !contents} onPress={() => decide('close_list')}>
                                     {closed ? 'Resolve as list closed' : 'Close list'}
                                 </ReviewButton>
@@ -262,6 +267,7 @@ export default function AdminListSafety({ superadmin }: { superadmin: boolean })
                 <>
                     <Text accessibilityRole="header" style={styles.title}>List safety</Text>
                     <AdminListReports onOpen={item => openReview({ ...item, id: item.list_id }, item)} />
+                    <AdminUserReports />
                     <AdminListAppeals onOpen={item => openReview({ ...item, id: item.list_id }, undefined, item)} />
                     <Text style={styles.muted}>Find a list by its ID or the owner's exact username. Staff and owner flags are separate.</Text>
                     {!superadmin ? <Text style={styles.muted}>You can review shared lists and those with a pending report or appeal you’re eligible to review.</Text> : null}

@@ -10,7 +10,7 @@ import { appendImageToForm } from '@/services/appendImageToForm';
 import { getGiftPhoto } from '@/services/giftPhoto';
 import { MAX_PRODUCT_LINK_LENGTH, normalizeProductLink } from '@/services/productLink';
 import { useAppNavigation } from '@/hooks/appNav';
-import { HintGlyph } from '@/hooks/icons';
+import ScreenHeading from '@/components/screenHeading';
 
 const PRIORITIES = [
     { value: 'low', label: 'Like' },
@@ -218,13 +218,10 @@ const AddGiftPage = () => {
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.intro}>
-                        <View style={styles.formHeading}>
-                            <View style={styles.formMark}><HintGlyph name="box" color={styles.formMarkColor.color} size={22} /></View>
-                            <Text style={styles.giftFormTitle} accessibilityRole="header">{editing ? 'Edit gift' : 'Add a gift'}</Text>
-                        </View>
-                        <Text style={styles.hint}>{params?.guided
-                            ? 'Type a gift name, or paste a Product link below and tap Look up details. Then tap Add gift.'
-                            : editing ? 'Update the details so people know what to look for.' : 'Only a name is required. Add details to make the gift easier to find.'}</Text>
+                        <ScreenHeading title={editing ? 'Edit gift' : 'Add a gift'} glyph="box" tone="violet"
+                            subtitle={params?.guided
+                                ? 'Type a gift name, or paste a Product link and tap Look up details. Then tap Add gift.'
+                                : editing ? 'Update the details so people know what to look for.' : 'Only a name is required. Add details to make the gift easier to find.'} />
                     </View>
                     <View style={styles.form}>
                         <View style={styles.field}>

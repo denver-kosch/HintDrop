@@ -81,7 +81,17 @@ test('accepting an invite locks the list and invite, grants viewer only, and con
 		if (!attributes) assert.equal(lock, true);
 		return invite;
 	});
+	t.mock.method(UserList, 'findOne', async () => ({ user_id: 1 }));
 	t.mock.method(sequelize, 'query', async (sql, options) => {
+		assert.equal(options.transaction, transaction);
+		if (sql.includes('pg_advisory_xact_lock') || sql.includes('from public.user_blocks')) {
+			assert.deepEqual(options.bind, sql.includes('pg_advisory_xact_lock') ? [1, 2] : [2, 1]);
+			return [];
+		}
+		if (sql.includes('update public.list_share_requests')) {
+			assert.deepEqual(options.bind, [10, 1, 2]);
+			return [];
+		}
 		assert.match(sql, /VALUES \(\$1, \$2, 'viewer'/);
 		assert.match(sql, /ON CONFLICT \(user_id, list_id\)/);
 		assert.match(sql, /archived_at IS NOT NULL/);

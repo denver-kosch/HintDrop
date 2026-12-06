@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { parseEnv } from 'node:util';
 
 const root = new URL('.', import.meta.url);
@@ -17,15 +18,29 @@ if (!/^[a-z0-9]{20}$/.test(ref ?? '') || !key?.startsWith('sb_publishable_')) {
 
 const args = process.argv.slice(2);
 const web = args.includes('--web');
-const mode = web ? ['--localhost'] : ['--go', '--lan'];
+
+const getTailscaleIP = () => {
+    const macCli = '/Applications/Tailscale.app/Contents/MacOS/Tailscale';
+    const cli = process.platform === 'darwin' && existsSync(macCli) ? macCli : 'tailscale';
+    const result = spawnSync(cli, ['ip', '-4'], { encoding: 'utf8', timeout: 3000 });
+    const ip = result.status === 0 ? result.stdout.trim() : '';
+    const onThisMac = Object.values(networkInterfaces()).flat()
+        .some(address => address?.family === 'IPv4' && address.address === ip);
+    return onThisMac ? ip : '';
+};
+
+const manualHost = args.some(arg => /^(--lan|--localhost|--tunnel|--host(?:=.+)?)$/.test(arg));
+const tailscaleIP = !web && !manualHost ? getTailscaleIP() : '';
+const mode = [...(web ? [] : ['--go']), ...(manualHost ? [] : [web ? '--localhost' : '--lan'])];
 console.log('HintDrop NAS API: ' + origin.origin);
+if (tailscaleIP) console.log('Expo Go QR uses Tailscale (' + tailscaleIP + '). Turn on Tailscale on your phone.');
 const expo = spawn(process.execPath, ['node_modules/expo/bin/cli', 'start', '--port', '8084', ...mode, ...args], {
     cwd: root, stdio: 'inherit',
     env: {
         ...process.env,
         EXPO_NO_DOTENV: '1',
         EXPO_PACKAGER_PROXY_URL: '',
-        REACT_NATIVE_PACKAGER_HOSTNAME: '',
+        REACT_NATIVE_PACKAGER_HOSTNAME: tailscaleIP,
         EXPO_PUBLIC_HINTDROP_API_ORIGIN: origin.origin,
         EXPO_PUBLIC_HINTDROP_SUPABASE_URL: 'https://' + ref + '.supabase.co',
         EXPO_PUBLIC_HINTDROP_SUPABASE_PUBLISHABLE_KEY: key,

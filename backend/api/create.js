@@ -1,6 +1,4 @@
 import { checkAdultList, checkListOpen } from "./adultLists.js";
-import { USE_SUPABASE_AUTH } from "../config.js";
-import { sharingBlocked } from "./sharingSafety.js";
 import { ApiError } from "../functions.js";
 import {User, List, UserList, Gift } from "../models.js";
 import { sequelize } from "../models.js";
@@ -106,55 +104,4 @@ export const addToList = async (req) => {
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}
-};
-
-export const shareList = async (req) => {
-  const { username, role = "viewer" } = req.body;
-  const { listId } = req.params;
-  const id = req.user.id;
-
-  try {
-    if (!listId) throw new ApiError(400, "No list id provided");
-    if (!username?.trim()) throw new ApiError(400, "No username provided");
-	if (!["editor", "viewer"].includes(role)) throw new ApiError(400, "Invalid role");
-
-
-    const targetUser = await User.findOne({ where: { username: username.trim() } });
-    if (!targetUser) throw new ApiError(404, "User not found");
-    if (targetUser.id === id) throw new ApiError( 400, "You cannot share a list with yourself" );
-
-
-    return await sequelize.transaction(async transaction => {
-      if (USE_SUPABASE_AUTH && await sharingBlocked(id, targetUser.id, transaction)) {
-        throw new ApiError(404, "User not found");
-      }
-      // Keep shares ordered with invite acceptance and account deletion.
-      const list = await List.findByPk(listId, { transaction, lock: transaction.LOCK.SHARE });
-      const ownerMembership = await UserList.findOne({
-        where: { user_id: id, list_id: listId, role: "owner", archived_at: null },
-        transaction,
-      });
-      if (!list || !ownerMembership) throw new ApiError(403, "Forbidden: You do not own this list");
-      checkListOpen(list);
-      if (!list.is_shareable) throw new ApiError(403, "This list is not shareable");
-
-      const existingMembership = await UserList.findOne({
-        where: { user_id: targetUser.id, list_id: listId }, transaction, lock: true,
-      });
-      if (existingMembership) {
-        if (!existingMembership.archived_at) throw new ApiError(409, "User already has access to this list");
-        existingMembership.archived_at = null;
-        existingMembership.role = role;
-        existingMembership.last_opened_at = null;
-        existingMembership.adult_ack_version = null;
-        await existingMembership.save({ transaction });
-        return { status: 200, content: { shared: { username: targetUser.username } } };
-      }
-
-      await UserList.create({ user_id: targetUser.id, list_id: listId, role }, { transaction });
-      return { status: 201, content: { shared: { username: targetUser.username } } };
-    });
-  } catch (error) {
-    throw error instanceof ApiError ? error : new ApiError(500, error.message);
-  }
 };

@@ -1,0 +1,13 @@
+{
+  "name": "hintdrop-web",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "hintdrop.denverandkylan.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "../../dist",
+    "not_found_handling": "single-page-application"
+  }
+}

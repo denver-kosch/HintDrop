@@ -1,10 +1,11 @@
 import ScreenHeading from '@/components/screenHeading';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
-import { CollectionBack, CollectionButton, CollectionRow, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
+import { CollectionBack, CollectionButton, CollectionRow, RowActionsButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
 import EditListModal from '@/components/modals/editListModal';
+import QuickActionModal from '@/components/modals/quickActionModal';
 import ShareListModal from '@/components/modals/shareListModal';
 import ReportListModal from '@/components/modals/reportListModal';
 import SharedListActionsModal from '@/components/modals/sharedListActionsModal';
@@ -25,9 +26,8 @@ const ListDetailsPage = () => {
     const [loadError, setLoadError] = useState('');
     const [adultWarning, setAdultWarning] = useState(false);
     const [confirmingAge, setConfirmingAge] = useState(false);
-    const [deleteError, setDeleteError] = useState('');
-    const [confirmDelete, setConfirmDelete] = useState(false);
-    const [deleting, setDeleting] = useState(false);
+    const [listActionsOpen, setListActionsOpen] = useState(false);
+    const [actionGift, setActionGift] = useState<Gift>();
     const [editVisible, setEditVisible] = useState(false);
     const [shareVisible, setShareVisible] = useState(false);
     const [reportListId, setReportListId] = useState<number>();
@@ -35,9 +35,6 @@ const ListDetailsPage = () => {
     const [closed, setClosed] = useState(false);
     const [appealListId, setAppealListId] = useState<number>();
     const [reported, setReported] = useState<{ listId: number; notice: string }>();
-    const [pinBusy, setPinBusy] = useState(false);
-    const [pinError, setPinError] = useState('');
-    const pinSubmitting = useRef(false);
 
     const fetchList = useCallback(async (signal?: AbortSignal) => {
         setLoading(true);
@@ -86,38 +83,30 @@ const ListDetailsPage = () => {
     };
 
     const deleteList = async () => {
-        if (deleting) return;
-        setDeleting(true);
-        setDeleteError('');
         try {
-            await apiCall(`lists/${id}`, { method: 'DELETE' });
+            await apiCall(`lists/${id}`, { method: 'DELETE', body: { expectedGiftCount: gifts.length } });
             navigation.goBack();
         } catch (err) {
-            setDeleteError(err instanceof Error ? err.message : "Couldn't delete the list.");
-        } finally {
-            setDeleting(false);
+            if (err instanceof Error && 'code' in err && err.code === 'LIST_GIFT_COUNT_CHANGED') void fetchList();
+            throw err;
         }
     };
 
     const togglePin = async () => {
-        if (!list || pinSubmitting.current) return;
-        pinSubmitting.current = true;
-        setPinBusy(true);
-        setPinError('');
-        try {
-            const { pinned_at } = await apiCall<{ pinned_at: string | null }>(`lists/${id}/pin`, {
-                method: 'PATCH', body: { pinned: !list.pinned_at },
-            });
-            setList(current => current?.id === list.id ? { ...current, pinned_at } : current);
-        } catch {
-            setPinError("Couldn't update this shortcut. Try again.");
-        } finally {
-            pinSubmitting.current = false;
-            setPinBusy(false);
-        }
+        if (!list) return;
+        const { pinned_at } = await apiCall<{ pinned_at: string | null }>(`lists/${id}/pin`, {
+            method: 'PATCH', body: { pinned: !list.pinned_at },
+        });
+        setList(current => current?.id === list.id ? { ...current, pinned_at } : current);
     };
     const isOwner = list?.role === 'owner';
     const ownerClosed = Boolean(isOwner && list?.is_closed);
+    const canDeleteGift = isOwner || (list?.role === 'editor' && !list.is_closed);
+    const removeGift = async () => {
+        if (!actionGift) return;
+        await apiCall(`gifts/${actionGift.id}`, { method: 'DELETE' });
+        setGifts(current => current.filter(gift => gift.id !== actionGift.id));
+    };
     const canUseSharingOptions = Boolean(supabase && (adultWarning || (list && !isOwner)));
     const sharingButton = canUseSharingOptions ? (
         <CollectionButton label="Sharing options" styles={styles} onPress={() => setSharingListId(id)} />
@@ -162,14 +151,12 @@ const ListDetailsPage = () => {
                 ListHeaderComponent={
                     <>
                         <View style={styles.intro}>
-                            <View style={styles.listHeaderActions}>
-                                <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
-                                {list && !ownerClosed && !loading && !loadError && !adultWarning ? <CollectionButton label={list.pinned_at ? 'Unpin list' : 'Pin to Home'}
-                                    styles={styles} disabled={pinBusy} onPress={togglePin} /> : null}
-                            </View>
-                            {pinError ? <Text accessibilityRole="alert" style={styles.errorText}>{pinError}</Text> : null}
+                            <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
                             <ScreenHeading title={adultWarning ? '18+ list' : !loading && !loadError && list?.name || 'Gift list'} glyph="list"
-                                subtitle={!loading && !loadError && !adultWarning ? list?.description : undefined} />
+                                subtitle={!loading && !loadError && !adultWarning ? list?.description : undefined}
+                                action={list && !list.is_closed && !loading && !loadError && !adultWarning ? (
+                                    <RowActionsButton label="More list actions" styles={styles} onPress={() => setListActionsOpen(true)} />
+                                ) : null} />
                             {!loading && !adultWarning && list?.is_adult ? <Text style={styles.muted}>18+ · Adults only</Text> : null}
                             {!loading && !loadError && !adultWarning && canUseSharingOptions ? (
                                 <View style={styles.secondaryRow}>{reportButton}{sharingButton}</View>
@@ -197,6 +184,7 @@ const ListDetailsPage = () => {
                                         <Text style={styles.cardTitle}>This list is closed</Text>
                                         <Text style={styles.muted}>People you shared it with can’t see it. You can open a gift below to remove it, then ask staff to review the list again.</Text>
                                         <CollectionButton label="Appeal closure" styles={styles} onPress={() => setAppealListId(id)} />
+                                        <CollectionButton label="Community guidelines" styles={styles} onPress={() => navigation.navigate('CommunityGuidelines')} />
                                     </View>
                                 ) : isOwner ? (
                                     <View style={styles.actions}>
@@ -227,26 +215,29 @@ const ListDetailsPage = () => {
                         item.priority ? PRIORITY_LABELS[item.priority] : undefined,
                         item.reservation === 'mine' ? 'Reserved by you' : item.reservation === 'taken' ? 'Reserved' : undefined].filter(Boolean).join(' · ');
                     return <CollectionRow title={item.name || 'Untitled gift'} subtitle={details || undefined} styles={styles}
-                        onPress={() => navigation.navigate('GiftDetail', { id: item.id, guided: guide === 'shop' })} />;
+                        onPress={() => navigation.navigate('GiftDetail', { id: item.id, guided: guide === 'shop' })}
+                        onActions={canDeleteGift ? () => setActionGift(item) : undefined} />;
                 }}
-                ListFooterComponent={!loading && !loadError && isOwner && !ownerClosed ? (
-                    <View style={styles.footer}>
-                        {confirmDelete ? (
-                            <View style={styles.card}>
-                                <Text style={styles.cardTitle}>Delete this list?</Text>
-                                <Text style={styles.muted}>This removes the list and its gifts.</Text>
-                                {deleteError ? <Text accessibilityRole="alert" style={styles.errorText}>{deleteError}</Text> : null}
-                                <View style={styles.secondaryRow}>
-                                    <CollectionButton label="Keep list" styles={styles} style={styles.rowAction} disabled={deleting}
-                                        onPress={() => { setConfirmDelete(false); setDeleteError(''); }} />
-                                    <CollectionButton label={deleting ? 'Deleting…' : 'Delete list'} tone="danger" styles={styles}
-                                        style={styles.rowAction} disabled={deleting} onPress={deleteList} />
-                                </View>
-                            </View>
-                        ) : <CollectionButton label="Delete list…" tone="quietDanger" styles={styles} onPress={() => setConfirmDelete(true)} />}
-                    </View>
-                ) : undefined}
             />
+            {listActionsOpen && list && !list.is_closed && !adultWarning ? (
+                <QuickActionModal title={list.name || 'Gift list'}
+                    quickAction={{ label: list.pinned_at ? 'Unpin list' : 'Pin to Home', run: togglePin }}
+                    onClose={() => setListActionsOpen(false)}
+                    {...(isOwner ? {
+                        action: 'Delete list',
+                        question: gifts.length
+                            ? `Delete this list and its ${gifts.length} ${gifts.length === 1 ? 'gift' : 'gifts'}?`
+                            : 'Delete this list?',
+                        detail: 'This removes the list for everyone it was shared with.',
+                        onConfirm: deleteList,
+                    } : {})} />
+            ) : null}
+            {actionGift && canDeleteGift && !loading && !adultWarning ? (
+                <QuickActionModal title={actionGift.name || 'Gift'} action="Delete gift"
+                    question={`Delete ${actionGift.name || 'this gift'}?`}
+                    detail="This removes the gift from the list."
+                    onClose={() => setActionGift(undefined)} onConfirm={removeGift} />
+            ) : null}
             {sharingListId === id && !loading && canUseSharingOptions ? (
                 <SharedListActionsModal listId={id} canBlock={!adultWarning} onClose={() => setSharingListId(undefined)}
                     onDone={() => {

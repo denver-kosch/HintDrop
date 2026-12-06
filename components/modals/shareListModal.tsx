@@ -8,9 +8,9 @@ import apiCall from '@/services/apiCall';
 import { useListModalStyles } from '@/styles';
 import type { ShareListModalProps } from '@/types';
 
-type Recipient = { username: string; profilePic?: string };
+type Recipient = { username: string; profilePic?: string | null };
 type SearchState = { query: string; users: Recipient[]; error?: string };
-type Member = { id: number; username: string; role: 'viewer' | 'editor' };
+type Member = Recipient & { id: number; role: 'viewer' | 'editor' };
 
 const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     const styles = useListModalStyles();
@@ -19,7 +19,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     const [result, setResult] = useState<SearchState>();
     const [retry, setRetry] = useState(0);
     const [selected, setSelected] = useState<Recipient>();
-    const [sharedWith, setSharedWith] = useState('');
+    const [requestedFor, setRequestedFor] = useState('');
     const [sharing, setSharing] = useState(false);
     const [error, setError] = useState('');
     const [members, setMembers] = useState<Member[]>();
@@ -49,7 +49,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     }, [list.id, membersRefresh]);
 
     useEffect(() => {
-        if (!allowed || !query || selected || sharedWith || removeTarget) return;
+        if (!allowed || !query || selected || requestedFor || removeTarget) return;
         const controller = new AbortController();
         const timer = setTimeout(async () => {
             try {
@@ -60,7 +60,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
             }
         }, 300);
         return () => { clearTimeout(timer); controller.abort(); };
-    }, [allowed, query, retry, selected, sharedWith, removeTarget]);
+    }, [allowed, query, retry, selected, requestedFor, removeTarget]);
 
     const close = () => {
         if (!submitting.current) onClose();
@@ -72,8 +72,8 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
         setSharing(true);
         setError('');
         try {
-            await apiCall(`lists/${list.id}/share`, { method: 'POST', body: { username: selected.username, role: 'viewer' } });
-            setSharedWith(selected.username);
+            await apiCall(`lists/${list.id}/share-requests`, { method: 'POST', body: { username: selected.username, role: 'viewer' } });
+            setRequestedFor(selected.username);
             setMembers(undefined);
             setMembersError('');
             setMembersRefresh(value => value + 1);
@@ -116,8 +116,8 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
         setRemovedName('');
         setRemoveTarget(member);
 
-        if (sharedWith === member.username) {
-            setSharedWith('');
+        if (requestedFor === member.username) {
+            setRequestedFor('');
             setSelected(undefined);
             setSearch('');
             setResult(undefined);
@@ -169,7 +169,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                     <ActivityIndicator color={styles.recipientAccent.color} />
                     <Text style={styles.hint}>Loading access…</Text>
                 </View>
-            ) : members.length === 0 ? <Text style={styles.hint}>This list hasn't been shared with anyone.</Text> : (
+            ) : members.length === 0 ? <Text style={styles.hint}>No one else has access yet.</Text> : (
                 members.map(member => (
                     <View key={member.id} style={styles.recipientRow}>
                         {avatar(member)}
@@ -245,10 +245,10 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                 <Text style={styles.hint}>Turn on “Allow new shares” in Edit list before sharing with someone new.</Text>
             </View>
         );
-        if (sharedWith) return (
+        if (requestedFor) return (
             <View style={styles.recipientInfo} accessibilityLiveRegion="polite">
-                <Text style={styles.label}>List shared</Text>
-                <Text style={styles.hint}>@{sharedWith} can now view this list.</Text>
+                <Text style={styles.label}>Request sent</Text>
+                <Text style={styles.hint}>@{requestedFor} won't see this list unless they accept.</Text>
             </View>
         );
         if (selected) return (
@@ -259,7 +259,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                         {avatar(selected)}
                         <Text style={styles.recipientUsername}>@{selected.username}</Text>
                     </View>
-                    <Text style={styles.hint}>They'll be able to view this list.</Text>
+                    <Text style={styles.hint}>They can accept or decline in List Requests.</Text>
                 </View>
                 <TouchableOpacity accessibilityRole="button" disabled={sharing}
                     accessibilityState={{ disabled: sharing }} style={[styles.secondaryButton, sharing && styles.disabled]}
@@ -283,7 +283,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
         );
     };
 
-    const showPeopleWithAccess = Boolean(sharedWith) || (!selected && (!query || !allowed));
+    const showPeopleWithAccess = Boolean(requestedFor) || (!selected && (!query || !allowed));
     return (
         <ListModalFrame title={exporting ? 'Export wishlist' : 'Share list'} glyph="share" subtitle={list.name} onClose={close}>
             {exporting ? <ExportWishlist listId={list.id} onBack={() => setExporting(false)} /> : <>
@@ -306,15 +306,15 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
                         {renderSharing()}
                         {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
                         <View style={styles.actions}>
-                            {allowed && !sharedWith ? (
+                            {allowed && !requestedFor ? (
                                 <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: !selected || sharing, busy: sharing }}
                                     disabled={!selected || sharing} style={[styles.dialogButton, (!selected || sharing) && styles.disabled]} onPress={share}>
-                                    <Text style={styles.buttonText}>{sharing ? 'Sharing…' : 'Share list'}</Text>
+                                    <Text style={styles.buttonText}>{sharing ? 'Sending…' : 'Send request'}</Text>
                                 </TouchableOpacity>
                             ) : null}
                             <TouchableOpacity accessibilityRole="button" disabled={sharing} accessibilityState={{ disabled: sharing }}
-                                onPress={close} style={[sharedWith ? styles.dialogButton : styles.secondaryButton, sharing && styles.disabled]}>
-                                <Text style={sharedWith ? styles.buttonText : styles.secondaryButtonText}>{sharedWith ? 'Done' : allowed ? 'Cancel' : 'Close'}</Text>
+                                onPress={close} style={[requestedFor ? styles.dialogButton : styles.secondaryButton, sharing && styles.disabled]}>
+                                <Text style={requestedFor ? styles.buttonText : styles.secondaryButtonText}>{requestedFor ? 'Done' : allowed ? 'Cancel' : 'Close'}</Text>
                             </TouchableOpacity>
                         </View>
                     </>
