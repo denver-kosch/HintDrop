@@ -51,3 +51,6 @@ backend/public/images/**/*
 !backend/public/images/profilePic/
 !backend/public/images/profilePic/placeholder.png
 **/backend.env
+
+# Update Book
+docs/HintDrop-Beta-Update-Runbook.md

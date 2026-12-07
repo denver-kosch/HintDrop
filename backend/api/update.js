@@ -222,7 +222,7 @@ export const updateProfilePic = async (req) => {
 	try {
 		if (!req.file?.buffer) throw new ApiError(400, "No image provided");
 		const imageBuffer = req.file.buffer;
-		const photo = await sharp(imageBuffer).trim().resize(200, 200).composite([{input: Buffer.from(`<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="100" fill="white"/></svg>`), blend: 'dest-in'}]).png().toBuffer();
+		const photo = await sharp(imageBuffer).rotate().trim().resize(200, 200).composite([{input: Buffer.from(`<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><circle cx="100" cy="100" r="100" fill="white"/></svg>`), blend: 'dest-in'}]).png().toBuffer();
 		await sequelize.transaction(async transaction => {
 			// Account deletion locks this row before queuing the photo for removal.
 			const user = await User.findByPk(id, { transaction, lock: true });
