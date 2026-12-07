@@ -111,7 +111,7 @@ const ReservationsPage = () => {
                                     <Text style={styles.cardTitle}>{gift.name}</Text>
                                     <Text style={styles.muted}>{gift.list_name}</Text>
                                     <Text style={styles.caption}>
-                                        {[gift.purchased ? 'Purchased' : 'To buy', formatGiftPrice(gift.price)].filter(Boolean).join(' · ')}
+                                        {[gift.purchased ? 'Purchased' : 'To buy', (gift.reservedQuantity ?? 0) > 1 ? `Qty ${gift.reservedQuantity}` : null, formatGiftPrice(gift.price)].filter(Boolean).join(' · ')}
                                     </Text>
                                 </View>
                                 <ForwardIcon size={18} color={styles.chevron.color} />
@@ -130,8 +130,8 @@ const ReservationsPage = () => {
                 <QuickActionModal title={actionGift.name} action="Release reservation"
                     question={`Release ${actionGift.name}?`}
                     detail={actionGift.purchased
-                        ? "This clears the purchased status and lets someone else reserve the gift."
-                        : "This lets someone else reserve the gift. It stays on the wishlist."}
+                        ? "This clears your purchased status and makes your quantity available again."
+                        : "This makes your reserved quantity available again. The gift stays on the wishlist."}
                     onClose={() => setActionGift(undefined)} onConfirm={releaseReservation} />
             ) : null}
         </SafeAreaView>

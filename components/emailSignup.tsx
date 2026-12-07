@@ -1,4 +1,5 @@
 import { SignupGuidelines } from '@/components/communityGuidelines';
+import SignupNameFields from '@/components/signupNameFields';
 import { rememberSignupGuidelines } from '@/services/signupGuidelines';
 import { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -11,6 +12,8 @@ type EmailSignupProps = { backToLogin: () => void };
 export default function EmailSignup({ backToLogin }: EmailSignupProps) {
     const styles = useLoginStyles();
     const [email, setEmail] = useState('');
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
     const [confirmedAddress, setConfirmedAddress] = useState('');
     const [password, setPassword] = useState('');
     const [code, setCode] = useState('');
@@ -24,6 +27,10 @@ export default function EmailSignup({ backToLogin }: EmailSignupProps) {
         if (!supabase || busy) return;
         const address = email.trim().toLowerCase();
         setError('');
+        if (!firstName.trim()) {
+            setError('Enter your first name.');
+            return;
+        }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
             setError('Enter a valid email address.');
             return;
@@ -42,7 +49,10 @@ export default function EmailSignup({ backToLogin }: EmailSignupProps) {
         setBusy(true);
         try {
             await prepareAuthPkce();
-            const { error } = await supabase.auth.signUp({ email: address, password });
+            const { error } = await supabase.auth.signUp({
+                email: address, password,
+                options: { data: { hintdrop_signup: { first_name: firstName.trim(), last_name: lastName.trim() } } },
+            });
             if (error && error.code !== 'user_already_exists' && error.code !== 'email_exists') throw error;
             setConfirmedAddress(address);
             setPassword('');
@@ -132,6 +142,8 @@ export default function EmailSignup({ backToLogin }: EmailSignupProps) {
                 </>
             ) : (
                 <>
+                    <SignupNameFields styles={styles} firstName={firstName} lastName={lastName}
+                        setFirstName={setFirstName} setLastName={setLastName} disabled={busy} />
                     <View style={styles.field}>
                         <Text style={styles.text}>Email</Text>
                         <TextInput accessibilityLabel="Email" style={styles.input} value={email} onChangeText={setEmail}

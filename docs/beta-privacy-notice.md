@@ -7,7 +7,7 @@ Effective date: December 6, 2026
 HintDrop is a beta service for making and sharing gift lists. We use your email
 address and sign-in details to run and secure your account. If you use Google
 sign-in, Google and our authentication provider help verify your identity. HintDrop
-does not receive your Google password. Your HintDrop profile includes your username
+does not receive your Google password. Your HintDrop profile includes your username, the name you enter,
 and any profile photo you choose to upload.
 
 We store the lists and gifts you create, including any descriptions, prices,
@@ -21,6 +21,8 @@ Your browser stores sign-in information so you can stay signed in.
 ## Who can see your information
 
 Other users may see your username and profile photo when interacting with you.
+If there is no photo, they may see your initials instead. HintDrop does not share
+your full name with other users.
 People you share a list with can see its shared contents. Anyone you forward a
 copy of a list to can keep or pass along that copy. If you share an invite link,
 only send it to people you trust: it can be forwarded. Revoking access in HintDrop

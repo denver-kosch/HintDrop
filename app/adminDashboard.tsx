@@ -16,9 +16,12 @@ import { useAdminStyles } from '@/styles';
 type StaffRole = 'admin' | 'superadmin';
 type Account = {
     id: number; username: string; email: string | null; profilePic?: string | null;
-    created_at: string; suspended_at: string | null; role: StaffRole | 'user';
+    signInPhoto?: string | null; initials?: string | null; created_at: string; role: StaffRole | 'user';
+    suspended_at: string | null; suspended_until?: string | null;
 };
-type AccountFilter = 'all' | 'staff' | 'user' | 'suspended';
+type AccountFilter = 'all' | 'staff' | 'user' | StaffRole;
+type AccountStatus = 'all' | 'active' | 'suspended';
+type SuspensionTerm = '1-week' | '30-days' | 'indefinite';
 type DeletionPreview = { username: string; ownedLists: number; sharedLists: number; memberships: number; reservations: number };
 type ActivityEvent = {
     id: string; created_at: string; action: keyof typeof eventLabel;
@@ -35,35 +38,47 @@ const eventLabel = { grant_admin: 'Granted admin access', revoke_admin: 'Removed
     suspend_account: 'Suspended account', restore_account: 'Restored account',
     request_deletion: 'Requested deletion', dismiss_deletion_request: 'Dismissed deletion request' };
 const filters: { key: AccountFilter; label: string }[] = [
-    { key: 'all', label: 'All accounts' }, { key: 'staff', label: 'Staff' }, { key: 'user', label: 'Users' }, { key: 'suspended', label: 'Suspended' },
+    { key: 'all', label: 'All types' }, { key: 'user', label: 'Users' }, { key: 'staff', label: 'All staff' },
+    { key: 'admin', label: 'Admins' }, { key: 'superadmin', label: 'Superadmins' },
 ];
+const statusFilters: { key: AccountStatus; label: string }[] = [
+    { key: 'all', label: 'Any status' }, { key: 'active', label: 'Active' }, { key: 'suspended', label: 'Suspended' },
+];
+const suspensionTerms: { key: SuspensionTerm; label: string; description: string }[] = [
+    { key: '1-week', label: '1 week', description: 'for 1 week' },
+    { key: '30-days', label: '30 days', description: 'for 30 days' },
+    { key: 'indefinite', label: 'Indefinite', description: 'indefinitely' },
+];
+const isSuspended = (account: Account) => Boolean(account.suspended_at)
+    && (!account.suspended_until || new Date(account.suspended_until).getTime() > Date.now());
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 const accessDenied = (error: unknown) =>
     error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403);
 const showDate = (date: string) => new Date(date).toLocaleDateString(undefined, { dateStyle: 'medium' });
 
 function AccountAvatar({ account, styles }: { account: Account; styles: AdminStyles }) {
-    const [failedUri, setFailedUri] = useState<string>();
-    const uri = account.profilePic ? profilePhotoUrl(account.profilePic) : undefined;
+    const [failedUris, setFailedUris] = useState<string[]>([]);
+    const uploadedPhoto = account.profilePic ? profilePhotoUrl(account.profilePic) : undefined;
+    const uri = [uploadedPhoto, account.signInPhoto].find(photo => photo && !failedUris.includes(photo));
     return (
         <View style={styles.accountAvatar} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {uri && uri !== failedUri ? (
-                <Image key={uri} source={{ uri }} style={styles.accountPhoto} onError={() => setFailedUri(uri)} />
+            {uri ? (
+                <Image key={uri} source={{ uri }} style={styles.accountPhoto} onError={() => setFailedUris(previous => [...previous, uri])} />
             ) : (
-                <Text style={styles.accountInitials}>{account.username.slice(0, 2).toUpperCase()}</Text>
+                <Text style={styles.accountInitials}>{account.initials || account.username.slice(0, 2).toUpperCase()}</Text>
             )}
         </View>
     );
 }
 
-function AdminButton({ styles, label, accessibilityLabel, onPress, tone, selected, disabled = false, count = 0 }: {
+function AdminButton({ styles, label, accessibilityLabel, onPress, tone, selected, expanded, disabled = false, count = 0 }: {
     styles: AdminStyles; label: string; onPress: () => void; tone?: 'primary' | 'danger';
-    accessibilityLabel?: string; selected?: boolean; disabled?: boolean; count?: number;
+    accessibilityLabel?: string; selected?: boolean; expanded?: boolean; disabled?: boolean; count?: number;
 }) {
     const button = tone === 'danger' ? styles.dangerButton : tone === 'primary' ? styles.primary : styles.button;
     const text = tone === 'danger' && disabled ? styles.dangerDisabledText : tone ? styles.primaryText : styles.buttonText;
     return (
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled, selected }}
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled, selected, expanded }}
             style={[button, count > 0 && styles.countButton, selected && styles.active, disabled && (tone === 'danger' ? styles.dangerDisabled : styles.disabled)]}
             onPress={onPress} disabled={disabled}>
             <Text style={[text, selected && styles.activeText]}>{label}</Text>
@@ -81,11 +96,16 @@ export default function AdminDashboard() {
     const web = Platform.OS === 'web';
     const [role, setRole] = useState<StaffRole>();
     const [canDelete, setCanDelete] = useState(false);
+    const [supportsSuspensionTerms, setSupportsSuspensionTerms] = useState(false);
     const [checking, setChecking] = useState(false);
     const [tab, setTab] = useState<AdminTab>('accounts');
     const [query, setQuery] = useState('');
     const [search, setSearch] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
     const [filter, setFilter] = useState<AccountFilter>('all');
+    const [status, setStatus] = useState<AccountStatus>('all');
+    const filterCount = Number(filter !== 'all') + Number(supportsSuspensionTerms && status !== 'all');
+    const accountTypes = supportsSuspensionTerms ? filters : filters.filter(item => item.key !== 'admin' && item.key !== 'superadmin');
     const [page, setPage] = useState(1);
     const [reload, setReload] = useState(0);
     const [hasNext, setHasNext] = useState(false);
@@ -99,6 +119,7 @@ export default function AdminDashboard() {
     const [requestPending, setRequestPending] = useState<boolean | null>(null);
     const [requestReason, setRequestReason] = useState<string>();
     const [account, setAccount] = useState<Account>();
+    const [choosingTerm, setChoosingTerm] = useState(false);
     const [preview, setPreview] = useState<DeletionPreview>();
     const [confirmUsername, setConfirmUsername] = useState('');
     const [busy, setBusy] = useState(false);
@@ -120,10 +141,12 @@ export default function AdminDashboard() {
         setChecking(true);
         setRole(undefined);
         setCanDelete(false);
-        apiCall<{ role: StaffRole; canDelete: boolean }>('admin/api/me', { signal: controller.signal }).then(data => {
+        setSupportsSuspensionTerms(false);
+        apiCall<{ role: StaffRole; canDelete: boolean; supportsSuspensionTerms?: boolean }>('admin/api/me', { signal: controller.signal }).then(data => {
             if (!controller.signal.aborted) {
                 setRole(data.role);
                 setCanDelete(data.canDelete);
+                setSupportsSuspensionTerms(data.supportsSuspensionTerms === true);
                 if (data.role !== 'superadmin') {
                     setTab(current => current === 'listSafety' || current === 'feedback' || current === 'strikes' ? current : 'accounts');
                     setAccount(undefined);
@@ -171,7 +194,7 @@ export default function AdminDashboard() {
                 .finally(() => { if (!signal.aborted) setLoading(false); });
         } else {
             apiCall<{ accounts: Account[]; hasNext: boolean }>('admin/api/accounts', {
-                signal, body: { q: search, role: filter, page },
+                signal, body: { q: search, role: filter, status, page },
             }).then(data => {
                 if (!signal.aborted) {
                     setAccounts(data.accounts);
@@ -181,7 +204,7 @@ export default function AdminDashboard() {
                 .finally(() => { if (!signal.aborted) setLoading(false); });
         }
         return () => controller.abort();
-    }, [role, token, tab, search, filter, page, reload, goHome]);
+    }, [role, token, tab, search, filter, status, page, reload, goHome]);
 
     const requestTargetId = role === 'admin' && account?.role === 'user' ? account.id : undefined;
 
@@ -217,6 +240,7 @@ export default function AdminDashboard() {
     const selectAccount = (next?: Account) => {
         if (!wide && (next || account)) scroll.current?.scrollTo({ y: 0, animated: false });
         setAccount(next);
+        setChoosingTerm(false);
         setReview(undefined);
         setRequestReason(undefined);
         setRequestPending(null);
@@ -255,27 +279,31 @@ export default function AdminDashboard() {
         }
     };
 
-    const canSuspend = account && (role === 'superadmin' && account.role !== 'superadmin'
-        || role === 'admin' && account.role === 'user' && !account.suspended_at);
+    const accountSuspended = account ? isSuspended(account) : false;
+    const canSuspend = account && supportsSuspensionTerms && !accountSuspended && (role === 'superadmin' && account.role !== 'superadmin'
+        || role === 'admin' && account.role === 'user');
+    const canRestore = account && accountSuspended && role === 'superadmin' && account.role !== 'superadmin';
 
-    const toggleSuspension = async () => {
-        if (!account || !canSuspend || busy) return;
-        const suspended = !account.suspended_at;
+    const changeSuspension = async (term?: typeof suspensionTerms[number]) => {
+        const suspended = Boolean(term);
+        if (!account || busy || (suspended ? !canSuspend : !canRestore)) return;
         const label = suspended ? 'Suspend' : 'Restore';
         const message = !suspended ? 'They will be able to use HintDrop again.'
             : account.role === 'admin' ? 'This removes admin access as well. Restoring the account will not give it back.'
             : 'They will lose access to HintDrop, but their lists and gifts will be kept.';
-        if (!window.confirm(label + ' @' + account.username + '? ' + message)) return;
+        const duration = term ? ' ' + term.description : '';
+        if (!window.confirm(label + ' @' + account.username + duration + '? ' + message)) return;
         setBusy(true);
         setError('');
         setNotice('');
         setPreview(undefined);
         try {
-            const result = await apiCall<{ suspended_at: string | null; role: 'user' | 'admin'; adminRemoved: boolean }>(
-                'admin/api/accounts/' + account.id + '/suspension', { method: 'PATCH', body: { suspended } },
+            const result = await apiCall<Pick<Account, 'suspended_at' | 'suspended_until' | 'role'> & { adminRemoved: boolean }>(
+                'admin/api/accounts/' + account.id + '/suspension', { method: 'PATCH', body: { suspended, term: term?.key } },
             );
-            setAccount({ ...account, suspended_at: result.suspended_at, role: result.role });
-            setNotice((suspended ? 'Suspended @' : 'Restored @') + account.username + '.'
+            setAccount({ ...account, suspended_at: result.suspended_at, suspended_until: result.suspended_until, role: result.role });
+            setChoosingTerm(false);
+            setNotice((suspended ? 'Suspended @' : 'Restored @') + account.username + duration + '.'
                 + (result.adminRemoved ? ' Admin access was removed.' : ''));
             refresh();
         } catch (error) {
@@ -380,7 +408,10 @@ export default function AdminDashboard() {
             </View>
             <View style={styles.controls}>
                 <Text style={styles.badge}>{roleLabel[account.role]}</Text>
-                {account.suspended_at ? <Text style={[styles.badge, styles.suspendedBadge]}>Suspended</Text> : null}
+                {accountSuspended ? <Text style={[styles.badge, styles.suspendedBadge]}>
+                    {account.suspended_until ? 'Suspended until ' + new Date(account.suspended_until).toLocaleString(undefined,
+                        { dateStyle: 'medium', timeStyle: 'short' }) : 'Suspended indefinitely'}
+                </Text> : null}
             </View>
             {account.email ? <Text selectable style={styles.muted}>{account.email}</Text> : null}
             <Text style={styles.muted}>Joined {showDate(account.created_at)} · Account #{account.id}</Text>
@@ -392,20 +423,37 @@ export default function AdminDashboard() {
                     <AdminButton styles={styles} label="Dismiss request" disabled={busy} onPress={dismissReview} />
                 </View>
             ) : null}
-            {canSuspend || (role === 'superadmin' && account.role !== 'superadmin') || (role === 'admin' && account.role === 'user') ? (
+            {canSuspend || canRestore || (role === 'superadmin' && account.role !== 'superadmin') || (role === 'admin' && account.role === 'user') ? (
                 <View style={styles.controls}>
-                    {canSuspend ? <AdminButton styles={styles} label={account.suspended_at ? 'Restore access' : 'Suspend account'}
-                        disabled={busy} onPress={toggleSuspension} /> : null}
+                    {canSuspend && !choosingTerm ? <AdminButton styles={styles} label="Suspend account"
+                        disabled={busy} onPress={() => setChoosingTerm(true)} /> : null}
+                    {canRestore ? <AdminButton styles={styles} label="Restore access"
+                        disabled={busy} onPress={() => changeSuspension()} /> : null}
                     {role === 'superadmin' ? (
                         <>
                             <AdminButton styles={styles} label={account.role === 'admin' ? 'Remove admin' : 'Make admin'}
-                                disabled={busy || Boolean(account.suspended_at)} onPress={updateRole} />
+                                disabled={busy || accountSuspended} onPress={updateRole} />
                             {!preview ? <AdminButton styles={styles} label="Review deletion" disabled={busy} onPress={() => reviewDeletion()} /> : null}
                         </>
                     ) : role === 'admin' && account.role === 'user' && requestPending === false && requestReason === undefined ? (
                         <AdminButton styles={styles} label="Request deletion" disabled={busy}
                             onPress={() => { setRequestReason(''); setNotice(''); setError(''); }} />
                     ) : null}
+                </View>
+            ) : null}
+            {!supportsSuspensionTerms && !accountSuspended && (role === 'superadmin' && account.role !== 'superadmin'
+                || role === 'admin' && account.role === 'user') ? (
+                <Text style={styles.muted}>Update the backend to use suspension terms.</Text>
+            ) : null}
+            {canSuspend && choosingTerm ? (
+                <View style={styles.card}>
+                    <Text accessibilityRole="header" style={styles.strong}>Suspension length</Text>
+                    <Text style={styles.muted}>Timed suspensions end automatically. The superadmin can restore access early.</Text>
+                    <View style={styles.controls}>
+                        {suspensionTerms.map(term => <AdminButton key={term.key} styles={styles} label={term.label}
+                            disabled={busy} onPress={() => changeSuspension(term)} />)}
+                        <AdminButton styles={styles} label="Cancel" disabled={busy} onPress={() => setChoosingTerm(false)} />
+                    </View>
                 </View>
             ) : null}
             {role === 'admin' && account.role === 'user' && requestPending === true ? (
@@ -545,7 +593,10 @@ export default function AdminDashboard() {
                                     <View style={wide ? styles.sectionRow : undefined}>
                                         {!wide && accountDetails ? accountDetails : (
                                             <View style={[styles.card, wide && styles.directory]}>
-                                                <Text accessibilityRole="header" style={styles.title}>Account directory</Text>
+                                                <View style={styles.headerRow}>
+                                                    <Text accessibilityRole="header" style={styles.title}>Account directory</Text>
+                                                    <AdminButton styles={styles} label="Refresh users" disabled={loading || busy} onPress={refresh} />
+                                                </View>
                                                 <View style={styles.controls}>
                                                     <TextInput accessibilityLabel="Account search" style={[styles.input, styles.searchInput]} value={query}
                                                         placeholder={role === 'superadmin' ? 'Username or email' : 'Username'}
@@ -555,12 +606,32 @@ export default function AdminDashboard() {
                                                         disabled={busy || query.trim().length === 1} onPress={searchAccounts} />
                                                     {query || search ? <AdminButton styles={styles} label="Clear" disabled={busy}
                                                         onPress={() => { selectAccount(); setQuery(''); setSearch(''); setPage(1); }} /> : null}
+                                                    <AdminButton styles={styles} label="Filters" count={filterCount}
+                                                        accessibilityLabel={filterCount ? 'Filters, ' + filterCount + ' applied' : 'Filters'}
+                                                        expanded={showFilters} onPress={() => setShowFilters(value => !value)} />
                                                 </View>
-                                                <View style={styles.controls}>
-                                                    {filters.map(item => <AdminButton key={item.key} styles={styles} label={item.label}
-                                                        selected={filter === item.key} disabled={busy}
-                                                        onPress={() => { selectAccount(); setFilter(item.key); setPage(1); }} />)}
-                                                </View>
+                                                {showFilters ? (
+                                                    <View style={styles.accountFilterRow}>
+                                                        <View style={styles.accountFilterGroup}>
+                                                            <Text style={styles.strong}>Account type</Text>
+                                                            <View style={styles.controls}>
+                                                                {accountTypes.map(item => <AdminButton key={item.key} styles={styles} label={item.label}
+                                                                    selected={filter === item.key} disabled={busy}
+                                                                    onPress={() => { selectAccount(); setFilter(item.key); setPage(1); }} />)}
+                                                            </View>
+                                                        </View>
+                                                        {supportsSuspensionTerms ? (
+                                                            <View style={styles.accountFilterGroup}>
+                                                                <Text style={styles.strong}>Account status</Text>
+                                                                <View style={styles.controls}>
+                                                                    {statusFilters.map(item => <AdminButton key={item.key} styles={styles} label={item.label}
+                                                                        selected={status === item.key} disabled={busy}
+                                                                        onPress={() => { selectAccount(); setStatus(item.key); setPage(1); }} />)}
+                                                                </View>
+                                                            </View>
+                                                        ) : null}
+                                                    </View>
+                                                ) : null}
                                                 <Text style={styles.muted}>{search ? 'Results for “' + search + '”' : 'Newest accounts first'}</Text>
                                                 {pageStatus ?? (accounts.length ? accounts.map(item => (
                                                     <View key={item.id} style={styles.row}>
@@ -570,7 +641,7 @@ export default function AdminDashboard() {
                                                             {item.email ? <Text style={styles.muted}>{item.email}</Text> : null}
                                                             <View style={styles.controls}>
                                                                 <Text style={styles.badge}>{roleLabel[item.role]}</Text>
-                                                                {item.suspended_at ? <Text style={[styles.badge, styles.suspendedBadge]}>Suspended</Text> : null}
+                                                                {isSuspended(item) ? <Text style={[styles.badge, styles.suspendedBadge]}>Suspended</Text> : null}
                                                             </View>
                                                         </View>
                                                         <AdminButton styles={styles} label={role === 'superadmin' ? 'Manage' : 'View'}

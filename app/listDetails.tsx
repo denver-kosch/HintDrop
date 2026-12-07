@@ -213,7 +213,9 @@ const ListDetailsPage = () => {
                 renderItem={({ item }) => {
                     const details = [formatGiftPrice(item.price), item.quantity && item.quantity > 1 ? `Qty ${item.quantity}` : undefined,
                         item.priority ? PRIORITY_LABELS[item.priority] : undefined,
-                        item.reservation === 'mine' ? 'Reserved by you' : item.reservation === 'taken' ? 'Reserved' : undefined].filter(Boolean).join(' · ');
+                        item.reservation === 'mine' ? (item.reservedQuantity && (item.quantity ?? 1) > 1
+                            ? `You reserved ${item.reservedQuantity}` : 'Reserved by you') : item.reservation === 'taken' ? 'Reserved' : undefined,
+                        item.availableQuantity !== undefined && (item.quantity ?? 1) > 1 ? `${item.availableQuantity} available` : undefined].filter(Boolean).join(' · ');
                     return <CollectionRow title={item.name || 'Untitled gift'} subtitle={details || undefined} styles={styles}
                         onPress={() => navigation.navigate('GiftDetail', { id: item.id, guided: guide === 'shop' })}
                         onActions={canDeleteGift ? () => setActionGift(item) : undefined} />;

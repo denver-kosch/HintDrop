@@ -1,5 +1,6 @@
 import { QueryTypes } from 'sequelize';
 import { ApiError, profilePhotoFor } from '../functions.js';
+import { nameInitials } from '../profileNames.js';
 import { List, User, UserList, sequelize } from '../models.js';
 import { sharingBlocked, applyBlock } from './sharingSafety.js';
 
@@ -75,7 +76,7 @@ export const getListRequests = async (req, res) => {
     const [settings, requests] = await Promise.all([
         select(sequelize, 'select list_requests_enabled as enabled from public.users where id = $1', [userId]),
         select(sequelize, `
-            select r.id, u.id as sender_id, u.username, u.has_pfp, u.pfp_version, case when l.adult_by_owner or l.adult_by_staff then null else l.name end as name,
+            select r.id, u.id as sender_id, u.username, u.has_pfp, u.pfp_version, u.first_name, u.last_name, case when l.adult_by_owner or l.adult_by_staff then null else l.name end as name,
                    l.adult_by_owner or l.adult_by_staff as adult
             from public.list_share_requests r
             join public.users u on u.id = r.sender_id
@@ -91,8 +92,8 @@ export const getListRequests = async (req, res) => {
     ]);
     return { status: 200, content: {
         enabled: settings[0]?.enabled === true,
-        requests: requests.map(({ sender_id, has_pfp, pfp_version, ...request }) => ({
-            ...request, profilePic: profilePhotoFor({ id: sender_id, has_pfp, pfp_version }),
+        requests: requests.map(({ sender_id, has_pfp, pfp_version, first_name, last_name, ...request }) => ({
+            ...request, initials: nameInitials({ first_name, last_name }), profilePic: profilePhotoFor({ id: sender_id, has_pfp, pfp_version }),
         })),
     } };
 };

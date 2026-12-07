@@ -53,7 +53,8 @@ try {
     // The development backend intentionally has no admin dashboard. Exercise the same
     // admin router and permission check over HTTP with a stubbed identity provider.
     await sequelize.query(`
-        alter table public.users add column auth_user_id uuid, add column suspended_at timestamptz;
+        alter table public.users add column auth_user_id uuid, add column suspended_at timestamptz,
+            add column suspended_until timestamptz;
         create table public.admin_grants (user_id integer primary key);
     `);
     await sequelize.query('update public.users set auth_user_id = $1 where id = $2', { bind: [rootId, staff.id] });

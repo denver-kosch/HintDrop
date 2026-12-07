@@ -1,5 +1,7 @@
 import { User } from '../models.js';
 import { ApiError } from '../functions.js';
+import { signupNames } from '../profileNames.js';
+import { isSuspended } from '../accountSuspension.js';
 import jwt from 'jsonwebtoken';
 import { SECRET, USE_SUPABASE_AUTH } from '../config.js';
 import { getSupabaseUser, suspendedAccountError } from './supabaseAuth.js';
@@ -11,8 +13,9 @@ export const register = async (req) => {
 		const { username, email, password } = req.body;
 		if (!username || !password || !email) throw new ApiError(400, 'Username, email, and password required');
 		if (username.trim().length < 5) throw new ApiError(400, 'Username must be at least 5 characters');
+		const names = signupNames(req.body, true);
 		const password_hash = await hash(password, 10);
-		const user = await User.create({ username, email, password_hash });
+		const user = await User.create({ username, email, password_hash, ...names });
 		const token = jwt.sign({ id: user.id }, SECRET);
 		const profile = {
 			username: user.username,
@@ -57,9 +60,9 @@ export const requireAuth = async (req, res, next) => {
 		
 		if (USE_SUPABASE_AUTH) {
 			const account = await getSupabaseUser(req);
-			const profile = await User.findOne({ where: { auth_user_id: account.id }, attributes: ['id', 'suspended_at'] });
+			const profile = await User.findOne({ where: { auth_user_id: account.id }, attributes: ['id', 'suspended_at', 'suspended_until'] });
 			if (!profile) throw new ApiError(403, 'Choose a HintDrop username first');
-            if (profile.suspended_at) throw suspendedAccountError();
+            if (isSuspended(profile)) throw suspendedAccountError();
 			req.user = { id: profile.id };
 			req.authAccount = { id: account.id, email: account.email };
 			return next();

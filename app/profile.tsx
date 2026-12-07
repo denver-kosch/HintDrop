@@ -1,5 +1,5 @@
-import { profilePhotoUrl } from '@/services/serverEndpoint';
-import { Alert, Text, View, Image, TouchableOpacity, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import AvatarPhoto from '@/components/avatarPhoto';
+import { Alert, Text, View, TouchableOpacity, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import ScreenHeading from '@/components/screenHeading';
 import { ForwardIcon, HintGlyph, type HintGlyphName } from '@/hooks/icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -97,7 +97,7 @@ const ProfilePage = () => {
 	);
 	else settings.push({ label: 'Change password', glyph: 'lock', onPress: () => setPasswordModalVisible(true) });
 	const displayName = [profile.first_name, profile.last_name].filter(Boolean).join(' ');
-	const initials = ([profile.first_name?.[0], profile.last_name?.[0]].filter(Boolean).join('') || profile.username?.slice(0, 2) || '?').toUpperCase();
+	const initials = ([profile.first_name, profile.last_name].map(name => Array.from(name?.trim().normalize('NFC') ?? '')[0] ?? '').join('') || profile.username?.slice(0, 2) || '?').toUpperCase();
 	
 
 	return (
@@ -109,7 +109,7 @@ const ProfilePage = () => {
 						<View style={styles.profileIdentity}>
 							<View style={styles.avatarShell}>
 								<Text style={styles.avatarInitials} accessible={false}>{initials}</Text>
-								{profile.profilePic ? <Image source={{ uri: profilePhotoUrl(profile.profilePic) }} style={styles.profilePic} resizeMode="cover" accessibilityLabel="Profile photo" /> : null}
+								<AvatarPhoto path={profile.profilePic} style={styles.profilePic} accessibilityLabel="Profile photo" />
 							</View>
 							<View style={styles.profileIdentityCopy}>
 								<Text style={styles.profileName}>{displayName || (profile.username ? `@${profile.username}` : 'Your profile')}</Text>

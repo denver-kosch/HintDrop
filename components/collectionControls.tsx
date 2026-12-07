@@ -1,11 +1,12 @@
-import { Image, Pressable, Text, View, type ViewStyle } from 'react-native';
-import { profilePhotoUrl } from '@/services/serverEndpoint';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
+import AvatarPhoto from '@/components/avatarPhoto';
 import { BackIcon, ForwardIcon } from '@/hooks/icons';
 import type { ListStylesProps } from '@/styles';
 import type { GiftPriority } from '@/types';
 
 type ButtonProps = {
     label: string;
+    accessibilityLabel?: string;
     styles: ListStylesProps;
     onPress: () => void;
     tone?: 'primary' | 'secondary' | 'danger' | 'quietDanger';
@@ -13,8 +14,8 @@ type ButtonProps = {
     style?: ViewStyle;
 };
 
-export const CollectionButton = ({ label, styles, onPress, tone = 'secondary', disabled = false, style }: ButtonProps) => (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+export const CollectionButton = ({ label, accessibilityLabel, styles, onPress, tone = 'secondary', disabled = false, style }: ButtonProps) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [
             tone === 'primary' ? styles.button : tone === 'danger' ? styles.dangerButton : tone === 'quietDanger' ? styles.quietDanger : styles.secondaryButton,
             style, (pressed || disabled) && styles.pressed,
@@ -30,12 +31,12 @@ export const CollectionBack = ({ label, styles, onPress }: Pick<ButtonProps, 'la
     </Pressable>
 );
 
-type Person = { username: string; profilePic?: string | null };
+type Person = { username: string; profilePic?: string | null; initials?: string | null };
 
 export const PersonAvatar = ({ person, styles }: { person: Person; styles: ListStylesProps }) => (
     <View style={styles.personAvatar} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text style={styles.personInitial}>{person.username[0]?.toUpperCase()}</Text>
-        {person.profilePic ? <Image source={{ uri: profilePhotoUrl(person.profilePic) }} style={styles.personPhoto} /> : null}
+        <Text style={styles.personInitial}>{person.initials || person.username[0]?.toUpperCase()}</Text>
+        <AvatarPhoto path={person.profilePic} style={styles.personPhoto} />
     </View>
 );
 

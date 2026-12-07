@@ -37,6 +37,8 @@ const syncDB = async () => {
         await sequelize.query(readFileSync(listRequests, "utf8"));
         const feedback = new URL("../supabase/migrations/20261206010000_add_beta_feedback.sql", import.meta.url);
         await sequelize.query(readFileSync(feedback, "utf8"));
+        const reservations = new URL("../supabase/migrations/20261207174454_add_gift_reservation_quantities.sql", import.meta.url);
+        await sequelize.query(readFileSync(reservations, "utf8"));
 	}
 	console.log('Database synchronized.');
 }
@@ -61,7 +63,7 @@ export const User = sequelize.define("User", {
 		type: DataTypes.STRING,
 		allowNull: USE_SUPABASE_AUTH
 	},
-	...(USE_SUPABASE_AUTH ? { auth_user_id: { type: DataTypes.UUID, unique: true }, suspended_at: { type: DataTypes.DATE } } : {}),
+	...(USE_SUPABASE_AUTH ? { auth_user_id: { type: DataTypes.UUID, unique: true }, suspended_at: { type: DataTypes.DATE }, suspended_until: { type: DataTypes.DATE } } : {}),
 	first_name: {
 		type: DataTypes.STRING,
 		allowNull: true,

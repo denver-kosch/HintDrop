@@ -2,6 +2,8 @@ import { UniqueConstraintError } from 'sequelize';
 import { User } from '../models.js';
 import { SUPABASE_AUTH_URL, SUPABASE_PUBLISHABLE_KEY } from '../config.js';
 import { ApiError } from '../functions.js';
+import { signupNames } from '../profileNames.js';
+import { isSuspended } from '../accountSuspension.js';
 
 const profileFields = ['username', 'email', 'first_name', 'last_name', 'phone_num', 'notifications_enabled'];
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -31,9 +33,9 @@ export const getSupabaseUser = async req => {
 export const suspendedAccountError = () => new ApiError(403, 'Your HintDrop account is suspended.', 'ACCOUNT_SUSPENDED');
 
 const findProfile = async id => {
-    const profile = await User.findOne({ where: { auth_user_id: id }, attributes: [...profileFields, 'suspended_at'] });
+    const profile = await User.findOne({ where: { auth_user_id: id }, attributes: [...profileFields, 'suspended_at', 'suspended_until'] });
     if (!profile) return null;
-    if (profile.suspended_at) throw suspendedAccountError();
+    if (isSuspended(profile)) throw suspendedAccountError();
     return Object.fromEntries(profileFields.map(field => [field, profile[field]]));
 };
 
@@ -57,7 +59,7 @@ export const createSupabaseProfile = async (req, res) => {
 
 	try {
 		await User.create({ username, email: account.email.toLowerCase(), auth_user_id: account.id,
-			password_hash: null, verified: true });
+			password_hash: null, verified: true, ...signupNames(account.user_metadata?.hintdrop_signup) });
 	} catch (error) {
 		if (!(error instanceof UniqueConstraintError)) throw error;
 		const profile = await findProfile(account.id);

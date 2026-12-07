@@ -121,7 +121,7 @@ export type UserProfile = {
     last_name?: string;
     phone_num?: string;
     username?: string;
-    profilePic?: string;
+    profilePic?: string | null;
     email?: string;
     notifications_enabled?: boolean;
 };
@@ -137,6 +137,7 @@ export type List = {
     adult_by_staff?: boolean;
     owner?: string | null;
     ownerProfilePic?: string | null;
+    ownerInitials?: string | null;
     gift_count?: number;
     role?: string;
     pinned_at?: string | null;
@@ -144,11 +145,19 @@ export type List = {
 
 export type GiftReservation = 'available' | 'mine' | 'taken';
 
+export type ReservationStatus = {
+    reservation: GiftReservation;
+    availableQuantity?: number;
+    reservedQuantity?: number;
+    purchased?: boolean;
+};
+
 export type ReservedGift = {
     id: number;
     name: string;
     list_name: string;
     price: string | number | null;
+    reservedQuantity?: number;
     purchased: boolean;
 };
 
@@ -165,5 +174,7 @@ export type Gift = {
     quantity?: number;
     priority?: GiftPriority | null;
     reservation?: GiftReservation;
+    availableQuantity?: number;
+    reservedQuantity?: number;
     purchased?: boolean;
 };

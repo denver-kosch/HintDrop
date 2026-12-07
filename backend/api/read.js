@@ -1,10 +1,12 @@
-import { User, List, UserList, Gift } from "../models.js";
-import { ApiError, makeBackendUrl, profilePhotoFor } from "../functions.js";
-import { Op, fn, col } from "sequelize";
+import { sequelize, User, List, UserList, Gift } from "../models.js";
+import { ApiError, profilePhotoFor } from "../functions.js";
+import { Op, fn, col, QueryTypes } from "sequelize";
 import { readFile } from "node:fs/promises";
 import { adultList, checkAdultList, checkListOpen, needsAdultConfirmation } from "./adultLists.js";
 import { giftPhotoPath } from "../giftPhotos.js";
 import { excludeBlockedUsers } from "./sharingSafety.js";
+import { readReservations, reservationStatus } from "./giftReservations.js";
+import { nameInitials } from "../profileNames.js";
 
 const flattenMembership = (membership) => {
 	const { members, is_shareable, adult_version, closed_at, ...listData } = membership.list.toJSON();
@@ -26,7 +28,8 @@ const flattenMembership = (membership) => {
 			archived_at: membership.archived_at,
 		},
 		owner: members?.[0]?.username ?? null,
-		ownerProfilePic: membership.role !== "owner" && members?.[0] ? profilePhotoFor(members[0]) : null
+		ownerProfilePic: membership.role !== "owner" && members?.[0] ? profilePhotoFor(members[0]) : null,
+        ownerInitials: membership.role !== "owner" && members?.[0] ? nameInitials(members[0]) : null
 	};
 };
 
@@ -49,7 +52,7 @@ export const getLists = async (req, res) => {
 						{
 							model: User,
 							as: "members",
-							attributes: ["id", "username", "has_pfp", "pfp_version"],
+							attributes: ["id", "username", "has_pfp", "pfp_version", "first_name", "last_name"],
 							through: {
 								attributes: ["role"],
 								where: {
@@ -102,14 +105,10 @@ export const getLists = async (req, res) => {
 	}
 };
 
-const giftForMember = (model, role, viewerId) => {
-	const { list_id, reserved_by_user_id, purchased, updated_at, ...gift } = model.toJSON();
-	if (role !== "owner") {
-		gift.reservation = reserved_by_user_id == null ? "available"
-			: Number(reserved_by_user_id) === Number(viewerId) ? "mine" : "taken";
-		if (gift.reservation === "mine") gift.purchased = purchased;
-	}
-	return gift;
+const giftForMember = (model, role, viewerId, reservations = []) => {
+    const { list_id, reserved_by_user_id, purchased, updated_at, ...gift } = model.toJSON();
+    if (role !== "owner") Object.assign(gift, reservationStatus(gift.quantity, reservations, viewerId));
+    return gift;
 };
 
 export const getList = async (req, res) => {
@@ -130,8 +129,15 @@ export const getList = async (req, res) => {
 		if (!isClosed) await membership.update({ last_opened_at: new Date() });
 		
 		const gifts = await membership.list.getGifts({ order: [["created_at", "DESC"]] });
+        const reservations = new Map();
+        if (membership.role !== "owner") {
+            for (const row of await readReservations(gifts.map(gift => gift.id))) {
+                if (!reservations.has(row.gift_id)) reservations.set(row.gift_id, []);
+                reservations.get(row.gift_id).push(row);
+            }
+        }
 
-		return { status: 200, content: { list: {...membership.list.dataValues, role: membership.role, is_closed: isClosed, pinned_at: isClosed ? null : membership.pinned_at, is_adult: adultList(membership.list)}, gifts: gifts.map(gift => giftForMember(gift, membership.role, id)) } };
+		return { status: 200, content: { list: {...membership.list.dataValues, role: membership.role, is_closed: isClosed, pinned_at: isClosed ? null : membership.pinned_at, is_adult: adultList(membership.list)}, gifts: gifts.map(gift => giftForMember(gift, membership.role, id, reservations.get(gift.id))) } };
 	} catch (error) {
 		throw error instanceof ApiError ? error : new ApiError(500, error.message);
 	}
@@ -153,11 +159,11 @@ export const getListMembers = async (req) => {
 	const memberships = await UserList.findAll({
 		where: { list_id: listId, role: { [Op.in]: ["viewer", "editor"] }, archived_at: null },
 		attributes: ["id", "role"],
-		include: [{ ...user, attributes: ["id", "username", "has_pfp", "pfp_version"], required: true }],
+		include: [{ ...user, attributes: ["id", "username", "has_pfp", "pfp_version", "first_name", "last_name"], required: true }],
 		order: [[user, "username", "ASC"]],
 	});
 	return { status: 200, content: { members: memberships.map(m => ({
-		id: m.id, username: m.user.username, role: m.role, profilePic: profilePhotoFor(m.user),
+		id: m.id, username: m.user.username, role: m.role, profilePic: profilePhotoFor(m.user), initials: nameInitials(m.user),
 	})) } };
 };
 
@@ -183,7 +189,7 @@ export const getProfileInfo = async (req) => {
 		}, { owned: 0, shared: 0 });
 
 		const {has_pfp, pfp_version, ...userData} = user.toJSON();
-		if (!requestedFields || requestedFields.includes("profilePic")) userData.profilePic = has_pfp ? makeBackendUrl(`/images/profilePic/${id}.png?v=${pfp_version}`) : makeBackendUrl(`/images/profilePic/placeholder.png`);
+		if (!requestedFields || requestedFields.includes("profilePic")) userData.profilePic = profilePhotoFor({ id, has_pfp, pfp_version });
 		
 		return { status: 200, content: { userData, ownedListsCount: counts.owned, sharedListsCount: counts.shared } };
 	} catch (error) {
@@ -204,14 +210,12 @@ export const findUsers = async (req) => {
 				id: { [Op.notIn]: [id, ...excluded] },
 				username: { [Op.iLike]: `${query}%` }
 			},
-			attributes: ['id', 'username', 'has_pfp', 'pfp_version'],
+			attributes: ['id', 'username', 'has_pfp', 'pfp_version', 'first_name', 'last_name'],
 			order: [['username', 'ASC']],
 			limit: 10,
 		}).then(users => users.map(user => {
-			const { has_pfp, pfp_version, id: userId, ...userData } = user.toJSON();
-			if (!userData.username) return null;
-			userData.profilePic = has_pfp ? makeBackendUrl(`/images/profilePic/${userId}.png?v=${pfp_version}`) : makeBackendUrl(`/images/profilePic/placeholder.png`);
-			return userData;
+			if (!user.username) return null;
+			return { username: user.username, profilePic: profilePhotoFor(user), initials: nameInitials(user) };
 		}));
 
 		return { status: 200, content: { users } };
@@ -253,38 +257,26 @@ export const checkKey = async (req) => {
 };
 
 export const getReservedGifts = async (req, res) => {
-	const userId = req.user.id;
-	const gifts = await Gift.findAll({
-		where: { reserved_by_user_id: userId },
-		attributes: ["id", "name", "price", "purchased"],
-		include: [{
-			model: List,
-			attributes: ["name", "adult_by_owner", "adult_by_staff", "adult_version"],
-            where: { closed_at: null },
-			required: true,
-			include: [{
-				model: UserList,
-				attributes: ["role", "adult_ack_version"],
-				where: { user_id: userId, archived_at: null, role: { [Op.in]: ["viewer", "editor"] } },
-				required: true,
-			}],
-		}],
-		order: [[List, "name", "ASC"], ["name", "ASC"], ["id", "ASC"]],
-	});
+    const gifts = await sequelize.query(`
+        select g.id, g.name, g.price, l.name as list_name, r.quantity as "reservedQuantity",
+               r.purchased, l.adult_by_owner, l.adult_by_staff, l.adult_version,
+               m.role, m.adult_ack_version
+        from public.gift_reservations r
+        join public.gifts g on g.id = r.gift_id
+        join public.lists l on l.id = g.list_id
+        join public.userlists m on m.list_id = l.id and m.user_id = r.user_id
+        where r.user_id = $1 and l.closed_at is null
+          and m.archived_at is null and m.role in ('viewer', 'editor')
+        order by l.name, g.name, g.id
+    `, { bind: [req.user.id], type: QueryTypes.SELECT });
 
-	res.set("Cache-Control", "private, no-store");
-	return {
-		status: 200,
-		content: {
-			gifts: gifts.filter(gift => !gift.List.closed_at && !needsAdultConfirmation(gift.List, gift.List.UserLists?.[0])).map(gift => ({
-				id: gift.id,
-				name: gift.name,
-				price: gift.price,
-				purchased: gift.purchased,
-				list_name: gift.List.name,
-			})),
-		},
-	};
+    res.set("Cache-Control", "private, no-store");
+    return { status: 200, content: {
+        gifts: gifts.filter(gift => !needsAdultConfirmation(gift, gift))
+            .map(({ id, name, price, list_name, reservedQuantity, purchased }) => ({
+                id, name, price, list_name, reservedQuantity, purchased,
+            })),
+    } };
 };
 
 const findAccessibleGift = async (req, options = {}) => {
@@ -306,7 +298,8 @@ const findAccessibleGift = async (req, options = {}) => {
 
 export const getGift = async (req, res) => {
 	const { gift: record, role, isClosed } = await findAccessibleGift(req);
-	const gift = giftForMember(record, role, req.user.id);
+	const reservations = role === "owner" ? [] : await readReservations([record.id]);
+    const gift = giftForMember(record, role, req.user.id, reservations);
 	res.set("Cache-Control", "private, no-store");
 	return { status: 200, content: { gift, role, is_closed: isClosed } };
 };

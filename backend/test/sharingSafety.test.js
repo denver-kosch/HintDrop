@@ -14,7 +14,7 @@ test('leave list only archives the caller’s active shared membership and relea
             assert.equal(options.transaction, transaction);
             assert.deepEqual(options.bind, sql.includes('public.gifts') ? [3, 7] : [7, 3]);
             if (sql.includes('public.gifts')) {
-                assert.match(sql, /reserved_by_user_id = null, purchased = false/);
+                assert.match(sql, /delete from public.gift_reservations/);
                 releases++;
                 return [];
             }

@@ -9,7 +9,7 @@ import { useAppNavigation } from '@/hooks/appNav';
 import apiCall from '@/services/apiCall';
 import { useListModalStyles, useListStyles } from '@/styles';
 
-type Request = { id: number; username: string; name: string | null; adult: boolean; profilePic?: string | null };
+type Request = { id: number; username: string; name: string | null; adult: boolean; profilePic?: string | null; initials?: string | null };
 type Decision = 'accept' | 'decline' | 'block' | 'report';
 const reasons = { spam: 'Spam or scam', harassment: 'Harassment', other: 'Something else' };
 type Reason = keyof typeof reasons;

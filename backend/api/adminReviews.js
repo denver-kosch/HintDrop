@@ -1,5 +1,8 @@
 import { QueryTypes } from 'sequelize';
 import { ApiError } from '../functions.js';
+import { googleProfilePhoto } from './adminPhotos.js';
+import { withNameInitials } from '../profileNames.js';
+import { isSuspended } from '../accountSuspension.js';
 
 export function mountDeletionReviews(app, { authorized, db, rootId, readTargetId }) {
     app.post('/admin/api/accounts/:id/deletion-request', authorized(async (req, actor) => {
@@ -11,13 +14,13 @@ export function mountDeletionReviews(app, { authorized, db, rootId, readTargetId
         return db.transaction(async transaction => {
             // Check that the requester is still an active admin while verifying the target.
             const people = await db.query(`
-                select id, auth_user_id, suspended_at from public.users where id in ($1, $2) order by id for update
+                select id, auth_user_id, suspended_at, suspended_until from public.users where id in ($1, $2) order by id for update
             `, { bind: [id, actor.id], type: QueryTypes.SELECT, transaction });
             const target = people.find(user => user.id === id);
             const requester = people.find(user => user.id === actor.id);
             const staff = await db.query('select user_id from public.admin_grants where user_id in ($1, $2)',
                 { bind: [id, actor.id], type: QueryTypes.SELECT, transaction });
-            if (!requester || requester.suspended_at || !staff.some(row => row.user_id === actor.id)) {
+            if (!requester || isSuspended(requester) || !staff.some(row => row.user_id === actor.id)) {
                 throw new ApiError(403, 'Only active admins can submit deletion requests.');
             }
             if (!target?.auth_user_id) throw new ApiError(404, 'No linked account found.');
@@ -53,8 +56,9 @@ export function mountDeletionReviews(app, { authorized, db, rootId, readTargetId
         const requests = await db.query(`
             select r.id, r.reason, r.created_at, r.requested_by_user_id, requester.username as requested_by_username,
                    json_build_object('id', u.id, 'username', u.username, 'email', u.email, 'created_at', u.created_at,
-                       'suspended_at', u.suspended_at,
+                       'suspended_at', u.suspended_at, 'suspended_until', u.suspended_until, 'first_name', u.first_name, 'last_name', u.last_name,
                        'profilePic', case when u.has_pfp then '/images/profilePic/' || u.id || '.png?v=' || coalesce(u.pfp_version, 0) end,
+                       'signInPhoto', ${googleProfilePhoto},
                        'role',
                        case when u.auth_user_id = $1::uuid then 'superadmin'
                             when a.user_id is not null then 'admin' else 'user' end) as account
@@ -64,7 +68,9 @@ export function mountDeletionReviews(app, { authorized, db, rootId, readTargetId
             left join public.admin_grants a on a.user_id = u.id
             order by r.id limit 50
         `, { bind: [rootId], type: QueryTypes.SELECT });
-        return { status: 200, content: { requests } };
+        return { status: 200, content: { requests: requests.map(({ account, ...request }) => ({
+            ...request, account: withNameInitials(account),
+        })) } };
     }, true));
 
     app.post('/admin/api/deletion-requests/:id/dismiss', authorized(async (req, actor) => {

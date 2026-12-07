@@ -7,6 +7,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { giftPhotoDirectory, giftPhotoPath, profilePhotoDirectory, profilePhotoPath } from "../giftPhotos.js";
 import { Op } from "sequelize";
 import { USE_SUPABASE_AUTH } from "../config.js";
+import { readReservations, reservationStatus } from "./giftReservations.js";
 
 const ALLOWED_UPDATED_USER_FIELDS = ["username", "email", "first_name", "last_name", "phone_num", "notifications_enabled"];
 
@@ -264,10 +265,13 @@ export const updateUserPassword = async (req) => {
 const withReservationAccess = (req, action) => {
 	const { giftId } = req.params;
 	const { id } = req.user;
-	if (!/^\d+$/.test(giftId)) throw new ApiError(404, "Gift not found");
+	if (!/^\d+$/.test(giftId) || Number(giftId) > 2147483647) throw new ApiError(404, "Gift not found");
 
 	return sequelize.transaction(async transaction => {
-		const record = await Gift.findByPk(giftId, { attributes: ["list_id"], transaction });
+		// Match account deletion's lock order before inserting a reservation's user foreign key.
+        const user = await User.findByPk(id, { attributes: ["id"], transaction, lock: transaction.LOCK.KEY_SHARE });
+        if (!user) throw new ApiError(404, "Account not found");
+        const record = await Gift.findByPk(giftId, { attributes: ["list_id"], transaction });
 		if (!record) throw new ApiError(404, "Gift not found");
         const list = await List.findByPk(record.list_id, { transaction, lock: transaction.LOCK.SHARE });
         if (!list) throw new ApiError(404, "Gift not found");
@@ -280,35 +284,60 @@ const withReservationAccess = (req, action) => {
         checkAdultList(list, access);
 
 		const gift = await Gift.findByPk(giftId, {
-			attributes: ["id", "reserved_by_user_id", "purchased"], transaction, lock: true,
+			attributes: ["id", "quantity"], transaction, lock: true,
 		});
 		if (!gift) throw new ApiError(404, "Gift not found");
-		const mine = gift.reserved_by_user_id != null && Number(gift.reserved_by_user_id) === Number(id);
-		return action(gift, mine, transaction);
-	});
+        // The gift lock serializes quantity edits and competing reservations.
+        const reservations = await readReservations([gift.id], transaction);
+        const mine = reservations.find(row => Number(row.user_id) === Number(id));
+        return action(gift, reservations, mine, transaction);
+    });
 };
 
-const setReservation = (req, reserve) => withReservationAccess(req, async (gift, mine, transaction) => {
-	if (reserve && mine) return { status: 200, content: { reservation: "mine", purchased: gift.purchased } };
-	if (reserve && gift.reserved_by_user_id != null) throw new ApiError(409, "Someone else already reserved this gift.");
-	if (!reserve && !mine) throw new ApiError(409, "This gift is no longer reserved by you.");
+export const reserveGift = async (req, res) => {
+    res?.set("Cache-Control", "private, no-store");
+    const requested = req.body?.quantity;
+    if (requested !== undefined && (!Number.isInteger(requested) || requested < 1 || requested > 2147483647)) {
+        throw new ApiError(400, "Choose a whole number of gifts to reserve.");
+    }
 
-	await Gift.update({ reserved_by_user_id: reserve ? req.user.id : null, purchased: false }, {
-		where: { id: gift.id }, transaction, silent: true,
-	});
-	return { status: 200, content: reserve ? { reservation: "mine", purchased: false } : { reservation: "available" } };
-});
+    return withReservationAccess(req, async (gift, reservations, mine, transaction) => {
+        const status = reservationStatus(gift.quantity, reservations, req.user.id);
+        // A one-tap request is idempotent and still works for older app builds.
+        const quantity = requested ?? mine?.quantity ?? status.availableQuantity;
+        if (mine && quantity === mine.quantity) return { status: 200, content: status };
+        if (mine?.purchased) throw new ApiError(409, "Mark your reservation as not purchased before changing the quantity.");
+        if (!quantity || quantity > status.availableQuantity + (mine?.quantity ?? 0)) {
+            throw new ApiError(409, "Not enough are available. Check the remaining quantity and try again.");
+        }
 
-export const reserveGift = req => setReservation(req, true);
-export const unreserveGift = req => setReservation(req, false);
+        await sequelize.query(`
+            insert into public.gift_reservations (gift_id, user_id, quantity)
+            values ($1, $2, $3)
+            on conflict (gift_id, user_id) do update set quantity = excluded.quantity
+        `, { bind: [gift.id, req.user.id, quantity], transaction });
+        return { status: 200, content: reservationStatus(gift.quantity, await readReservations([gift.id], transaction), req.user.id) };
+    });
+};
+
+export const unreserveGift = (req, res) => {
+    res?.set("Cache-Control", "private, no-store");
+    return withReservationAccess(req, async (gift, _reservations, mine, transaction) => {
+        if (!mine) throw new ApiError(409, "This gift is no longer reserved by you.");
+        await sequelize.query("delete from public.gift_reservations where gift_id = $1 and user_id = $2",
+            { bind: [gift.id, req.user.id], transaction });
+        return { status: 200, content: reservationStatus(gift.quantity, await readReservations([gift.id], transaction), req.user.id) };
+    });
+};
 
 export const setGiftPurchased = async (req, res) => {
-	const purchased = req.body?.purchased;
-	if (typeof purchased !== "boolean") throw new ApiError(400, "Choose whether the gift was purchased");
-	res.set("Cache-Control", "private, no-store");
-	return withReservationAccess(req, async (gift, mine, transaction) => {
-		if (!mine) throw new ApiError(409, "Only the person who reserved this gift can mark it purchased.");
-		await Gift.update({ purchased }, { where: { id: gift.id }, transaction, silent: true });
-		return { status: 200, content: { purchased } };
-	});
+    const purchased = req.body?.purchased;
+    if (typeof purchased !== "boolean") throw new ApiError(400, "Choose whether the gift was purchased");
+    res.set("Cache-Control", "private, no-store");
+    return withReservationAccess(req, async (gift, _reservations, mine, transaction) => {
+        if (!mine) throw new ApiError(409, "Only the person who reserved this gift can mark it purchased.");
+        await sequelize.query("update public.gift_reservations set purchased = $3 where gift_id = $1 and user_id = $2",
+            { bind: [gift.id, req.user.id, purchased], transaction });
+        return { status: 200, content: { purchased } };
+    });
 };

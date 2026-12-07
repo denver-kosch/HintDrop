@@ -1,6 +1,6 @@
-import { profilePhotoUrl } from '@/services/serverEndpoint';
+import AvatarPhoto from '@/components/avatarPhoto';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ListModalFrame from '@/components/modals/listModalFrame';
 import InviteLinksCard from '@/components/modals/inviteLinksCard';
 import ExportWishlist from '@/components/modals/exportWishlist';
@@ -8,7 +8,7 @@ import apiCall from '@/services/apiCall';
 import { useListModalStyles } from '@/styles';
 import type { ShareListModalProps } from '@/types';
 
-type Recipient = { username: string; profilePic?: string | null };
+type Recipient = { username: string; profilePic?: string | null; initials?: string | null };
 type SearchState = { query: string; users: Recipient[]; error?: string };
 type Member = Recipient & { id: number; role: 'viewer' | 'editor' };
 
@@ -106,8 +106,8 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
     const searchResult = result?.query === query ? result : undefined;
     const avatar = (user: Recipient) => (
         <View style={styles.recipientAvatar}>
-            <Text style={styles.recipientInitial}>{user.username[0]?.toUpperCase()}</Text>
-            {user.profilePic ? <Image source={{ uri: profilePhotoUrl(user.profilePic) }} style={styles.recipientPhoto} /> : null}
+            <Text style={styles.recipientInitial}>{user.initials || user.username[0]?.toUpperCase()}</Text>
+            <AvatarPhoto path={user.profilePic} style={styles.recipientPhoto} />
         </View>
     );
 

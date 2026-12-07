@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import { CollectionBack, CollectionButton, RowActionsButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
@@ -10,7 +10,7 @@ import ScreenHeading from '@/components/screenHeading';
 import apiCall from '@/services/apiCall';
 import { getGiftPhoto } from '@/services/giftPhoto';
 import { useGiftDetailStyles } from '@/styles';
-import type { Gift, GiftReservation, RootStackParamList } from '@/types';
+import type { Gift, ReservationStatus, RootStackParamList } from '@/types';
 
 const GiftDetailsPage = () => {
     const { id, guided } = useRoute<RouteProp<RootStackParamList, 'GiftDetail'>>().params;
@@ -21,6 +21,8 @@ const GiftDetailsPage = () => {
     const [closed, setClosed] = useState(false);
     const [saving, setSaving] = useState<'reservation' | 'purchase' | null>(null);
     const reservationBusy = useRef(false);
+    const [reservationQuantity, setReservationQuantity] = useState('1');
+    const [editingReservation, setEditingReservation] = useState(false);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [actionError, setActionError] = useState('');
@@ -34,6 +36,8 @@ const GiftDetailsPage = () => {
         setLoading(true);
         setLoadError('');
         setGift(null);
+        setEditingReservation(false);
+        setReservationQuantity('1');
         setPhotoUri(undefined);
         setPhotoStatus('loading');
         apiCall<{ gift: Gift; role: string; is_closed?: boolean }>(`gifts/${id}`, { signal: controller.signal })
@@ -63,16 +67,19 @@ const GiftDetailsPage = () => {
         navigation.goBack();
     };
 
-    const changeReservation = async () => {
-        if (reservationBusy.current || (gift?.reservation !== 'available' && gift?.reservation !== 'mine')) return;
+    const changeReservation = async (action: 'reserve' | 'unreserve', quantity?: number) => {
+        if (reservationBusy.current || !gift?.reservation || gift.reservation === 'taken') return;
         reservationBusy.current = true;
         setSaving('reservation');
         setActionError('');
         try {
-            const action = gift.reservation === 'mine' ? 'unreserve' : 'reserve';
-            const { reservation, purchased } = await apiCall<{ reservation: GiftReservation; purchased?: boolean }>(
-                `gifts/${id}/${action}`, { method: 'PATCH' });
-            setGift(current => current?.id === id ? { ...current, reservation, purchased } : current);
+            const result = await apiCall<ReservationStatus>(`gifts/${id}/${action}`, {
+                method: 'PATCH', ...(quantity === undefined ? {} : { body: { quantity } }),
+            });
+            const { reservation, purchased, reservedQuantity, availableQuantity } = result;
+            setGift(current => current?.id === id ? { ...current, reservation, purchased, reservedQuantity, availableQuantity } : current);
+            setEditingReservation(false);
+            setReservationQuantity('1');
         } catch (err) {
             setActionError(err instanceof Error ? err.message : "Couldn't update this reservation. Try again");
             setRetry(value => value + 1);
@@ -103,6 +110,14 @@ const GiftDetailsPage = () => {
     const canEdit = canRemove && !closed;
     const reservation = role === 'viewer' || role === 'editor' ? gift?.reservation : undefined;
     const purchased = reservation === 'mine' && gift?.purchased;
+    // The previous beta backend doesn't send counts or support partial quantities.
+    const available = gift?.availableQuantity;
+    const reserved = gift?.reservedQuantity ?? 0;
+    const multiGift = (gift?.quantity ?? 1) > 1 || reserved > 1;
+    const showPicker = multiGift && available !== undefined && (reservation === 'available' || editingReservation);
+    const maxQuantity = (available ?? 0) + reserved;
+    const selectedQuantity = Number(reservationQuantity);
+    const validQuantity = Number.isInteger(selectedQuantity) && selectedQuantity >= 1 && selectedQuantity <= maxQuantity;
     const productLink = gift?.url?.trim();
     const openProduct = async () => {
         if (!productLink || !/^https?:\/\//i.test(productLink)) return;
@@ -120,7 +135,7 @@ const GiftDetailsPage = () => {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-            <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+            <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
                 <View style={styles.intro}>
                     <CollectionBack label="Back to list" styles={styles} onPress={() => navigation.goBack()} />
                     <ScreenHeading title={gift?.name || 'Gift details'} glyph="box" tone="violet"
@@ -175,22 +190,57 @@ const GiftDetailsPage = () => {
                                             color={(reservation === 'mine' ? styles.reservationMineIcon
                                                 : reservation === 'taken' ? styles.reservationTakenIcon : styles.reservationAvailableIcon).color} size={19} />
                                         <Text style={styles.reservationTitle}>
-                                            {reservation === 'mine' ? (purchased ? 'Purchased' : 'Reserved by you') : reservation === 'taken' ? 'Already reserved' : 'Available to reserve'}
+                                            {reservation === 'mine'
+                                                ? multiGift && reserved ? (purchased ? `You purchased ${reserved}` : `You reserved ${reserved}`) : purchased ? 'Purchased' : 'Reserved by you'
+                                                : reservation === 'taken' ? (multiGift ? 'None left to reserve' : 'Already reserved')
+                                                : multiGift && available !== undefined ? `${available} available` : 'Available to reserve'}
                                         </Text>
                                     </View>
                                     <Text style={styles.muted}>
-                                        {purchased ? 'Only you can see that this gift is purchased.' : reservation === 'taken' ? 'Someone else has this gift covered.' :
+                                        {purchased ? 'Only you can see that this gift is purchased.' : reservation === 'taken' ? 'All requested items are reserved.' :
                                             guided && reservation === 'available' ? "Tap Reserve gift if you plan to buy it. This doesn't buy it, and the list owner won't see your reservation." :
                                             guided && reservation === 'mine' ? 'You can find this later under Your reservations on Home.' :
                                             'Reservations are hidden from the list owner.'}
                                     </Text>
-                                    {reservation === 'mine' ? (
-                                        <CollectionButton label={saving === 'purchase' ? 'Saving…' : purchased ? 'Mark as not purchased' : 'Mark as purchased'}
-                                            tone={purchased ? 'secondary' : 'primary'} styles={styles} disabled={saving !== null} onPress={changePurchase} />
+                                    {reservation === 'mine' && multiGift && available !== undefined ? (
+                                        <Text style={styles.caption}>{available} still available</Text>
                                     ) : null}
-                                    {reservation !== 'taken' ? (
-                                        <CollectionButton label={saving === 'reservation' ? 'Updating…' : reservation === 'mine' ? 'Release reservation' : 'Reserve gift'}
-                                            tone={reservation === 'mine' ? 'secondary' : 'primary'} styles={styles} disabled={saving !== null} onPress={changeReservation} />
+                                    {showPicker ? (
+                                        <>
+                                            <Text style={styles.caption}>Quantity to reserve</Text>
+                                            <View style={styles.reservationHeading}>
+                                                <CollectionButton label="−" accessibilityLabel="Decrease quantity" styles={styles}
+                                                    disabled={saving !== null || selectedQuantity <= 1}
+                                                    onPress={() => setReservationQuantity(String(Math.max(1, Math.min(maxQuantity, selectedQuantity - 1))))} />
+                                                <TextInput style={styles.reservationQuantity} inputMode="numeric" maxLength={10}
+                                                    accessibilityLabel="Quantity to reserve" editable={saving === null}
+                                                    value={reservationQuantity} onChangeText={text => setReservationQuantity(text.replace(/[^0-9]/g, ''))} />
+                                                <CollectionButton label="+" accessibilityLabel="Increase quantity" styles={styles}
+                                                    disabled={saving !== null || selectedQuantity >= maxQuantity}
+                                                    onPress={() => setReservationQuantity(String(Math.min(maxQuantity, selectedQuantity + 1)))} />
+                                            </View>
+                                            <CollectionButton label={saving ? 'Updating…' : editingReservation ? 'Save quantity' : validQuantity ? `Reserve ${selectedQuantity}` : 'Reserve'}
+                                                tone="primary" styles={styles} disabled={saving !== null || !validQuantity}
+                                                onPress={() => changeReservation('reserve', selectedQuantity)} />
+                                            {editingReservation ? <CollectionButton label="Cancel" styles={styles} disabled={saving !== null}
+                                                onPress={() => setEditingReservation(false)} /> : null}
+                                        </>
+                                    ) : reservation === 'mine' ? (
+                                        <>
+                                            <CollectionButton label={saving === 'purchase' ? 'Saving…' : purchased ? 'Mark as not purchased' : 'Mark as purchased'}
+                                                tone={purchased ? 'secondary' : 'primary'} styles={styles} disabled={saving !== null} onPress={changePurchase} />
+                                            {multiGift && !purchased && available !== undefined ? (
+                                                <CollectionButton label="Change quantity" styles={styles} disabled={saving !== null} onPress={() => {
+                                                    setReservationQuantity(String(reserved));
+                                                    setEditingReservation(true);
+                                                }} />
+                                            ) : null}
+                                            <CollectionButton label={saving === 'reservation' ? 'Updating…' : 'Release reservation'}
+                                                styles={styles} disabled={saving !== null} onPress={() => changeReservation('unreserve')} />
+                                        </>
+                                    ) : reservation === 'available' ? (
+                                        <CollectionButton label={saving === 'reservation' ? 'Updating…' : 'Reserve gift'}
+                                            tone="primary" styles={styles} disabled={saving !== null} onPress={() => changeReservation('reserve', available !== undefined ? 1 : undefined)} />
                                     ) : null}
                                     {guided && reservation === 'mine' ? (
                                         <CollectionButton label="View your reservations" tone="primary" styles={styles}

@@ -2,6 +2,7 @@ import { QueryTypes } from 'sequelize';
 import { ApiError } from '../functions.js';
 import { sequelize } from '../models.js';
 import { checkAdultList } from './adultLists.js';
+import { releaseListReservations } from './giftReservations.js';
 
 const readId = value => {
     if (!/^\d+$/.test(String(value)) || Number(value) < 1 || Number(value) > 2147483647) {
@@ -40,13 +41,6 @@ export async function excludeBlockedUsers(userId, db = sequelize) {
     return rows.map(row => row.id);
 }
 
-async function releaseReservations(db, transaction, userId, listId) {
-    await db.query(`
-        update public.gifts set reserved_by_user_id = null, purchased = false
-        where list_id = $1 and reserved_by_user_id = $2
-    `, { bind: [listId, userId], transaction });
-}
-
 export const leaveList = async (req, res, db = sequelize) => {
     privateResponse(res);
     const listId = readId(req.params.listId);
@@ -59,7 +53,7 @@ export const leaveList = async (req, res, db = sequelize) => {
             returning id
         `, { bind: [userId, listId], type: QueryTypes.SELECT, transaction });
         if (!membership) throw noAccess();
-        await releaseReservations(db, transaction, userId, listId);
+        await releaseListReservations(db, transaction, userId, listId);
         return { status: 200 };
     });
 };
@@ -135,7 +129,7 @@ export async function applyBlock(db, transaction, userId, targetId) {
         returning member.list_id, member.user_id
     `, { bind: [userId, targetId], type: QueryTypes.SELECT, transaction });
     for (const membership of removed) {
-        await releaseReservations(db, transaction, membership.user_id, membership.list_id);
+        await releaseListReservations(db, transaction, membership.user_id, membership.list_id);
     }
     await db.query(`
         update public.list_share_requests set status = 'closed', resolved_at = now()

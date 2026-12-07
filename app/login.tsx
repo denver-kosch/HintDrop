@@ -1,6 +1,7 @@
 import PasswordReset, { type PasswordSaveResult } from '@/components/passwordReset';
 import { SignupGuidelines } from '@/components/communityGuidelines';
 import EmailSignup from '@/components/emailSignup';
+import SignupNameFields from '@/components/signupNameFields';
 import ScreenHeading from '@/components/screenHeading';
 import { usePendingInvite } from '@/components/pendingInvite';
 import { useState, useCallback } from 'react';
@@ -135,6 +136,8 @@ const LoginContents = ({ styles, onSignedIn, initialEmail, passwordReset, onForg
 };
 
 const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps) => {
+    const [firstName, setFirstName] = useState('');
+    const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -146,6 +149,10 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
     const trimAndSet = (un: string) => setUsername(un.trim().toLocaleLowerCase());
 
     const handleSubmit = async () => {
+        if (!firstName.trim()) {
+            Alert.alert('Enter your first name');
+            return;
+        }
         if (!isUsernameValid) {
             Alert.alert('Check username', getUsernameMessage(getUsernameIssue(username) ?? usernameStatus) ?? 'Please wait for the availability check.');
             return;
@@ -161,9 +168,11 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
             return;
         }
 
-        await apiCall<AuthResponse>('auth/register', { body: { email, username, password }, method: 'POST', auth: false })
+        await apiCall<AuthResponse>('auth/register', { body: { email, username, password, first_name: firstName.trim(), last_name: lastName.trim() }, method: 'POST', auth: false })
             .then(response => {
                 setEmail('');
+                setFirstName('');
+                setLastName('');
                 setUsername('');
                 setPassword('');
                 setIsLogin(true);
@@ -177,6 +186,8 @@ const RegisterContents = ({ styles, onSignedIn, setIsLogin }: RegisterPageProps)
 
     return (
         <View style={styles.form}>
+            <SignupNameFields styles={styles} firstName={firstName} lastName={lastName}
+                setFirstName={setFirstName} setLastName={setLastName} />
             <View style={styles.field}>
                 <Text style={styles.text}>Email</Text>
                 <TextInput
