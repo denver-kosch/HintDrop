@@ -53,7 +53,9 @@ export function mountDeletionReviews(app, { authorized, db, rootId, readTargetId
         const requests = await db.query(`
             select r.id, r.reason, r.created_at, r.requested_by_user_id, requester.username as requested_by_username,
                    json_build_object('id', u.id, 'username', u.username, 'email', u.email, 'created_at', u.created_at,
-                       'suspended_at', u.suspended_at, 'role',
+                       'suspended_at', u.suspended_at,
+                       'profilePic', case when u.has_pfp then '/images/profilePic/' || u.id || '.png?v=' || coalesce(u.pfp_version, 0) end,
+                       'role',
                        case when u.auth_user_id = $1::uuid then 'superadmin'
                             when a.user_id is not null then 'admin' else 'user' end) as account
             from public.admin_deletion_reviews r

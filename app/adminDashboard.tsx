@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AdminFeedback from '@/components/adminFeedback';
 import AdminStrikes from '@/components/adminStrikes';
@@ -10,10 +10,14 @@ import { useToken } from '@/hooks/storeHooks';
 import { clearAdminPath } from '@/services/adminPath';
 import apiCall from '@/services/apiCall';
 import { supabase } from '@/services/supabaseClient';
+import { profilePhotoUrl } from '@/services/serverEndpoint';
 import { useAdminStyles } from '@/styles';
 
 type StaffRole = 'admin' | 'superadmin';
-type Account = { id: number; username: string; email: string | null; created_at: string; suspended_at: string | null; role: StaffRole | 'user' };
+type Account = {
+    id: number; username: string; email: string | null; profilePic?: string | null;
+    created_at: string; suspended_at: string | null; role: StaffRole | 'user';
+};
 type AccountFilter = 'all' | 'staff' | 'user' | 'suspended';
 type DeletionPreview = { username: string; ownedLists: number; sharedLists: number; memberships: number; reservations: number };
 type ActivityEvent = {
@@ -37,6 +41,20 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 const accessDenied = (error: unknown) =>
     error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403);
 const showDate = (date: string) => new Date(date).toLocaleDateString(undefined, { dateStyle: 'medium' });
+
+function AccountAvatar({ account, styles }: { account: Account; styles: AdminStyles }) {
+    const [failedUri, setFailedUri] = useState<string>();
+    const uri = account.profilePic ? profilePhotoUrl(account.profilePic) : undefined;
+    return (
+        <View style={styles.accountAvatar} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {uri && uri !== failedUri ? (
+                <Image key={uri} source={{ uri }} style={styles.accountPhoto} onError={() => setFailedUri(uri)} />
+            ) : (
+                <Text style={styles.accountInitials}>{account.username.slice(0, 2).toUpperCase()}</Text>
+            )}
+        </View>
+    );
+}
 
 function AdminButton({ styles, label, accessibilityLabel, onPress, tone, selected, disabled = false, count = 0 }: {
     styles: AdminStyles; label: string; onPress: () => void; tone?: 'primary' | 'danger';
@@ -354,7 +372,10 @@ export default function AdminDashboard() {
     const accountDetails = account ? (
         <View style={[styles.card, wide && styles.sidebar]}>
             <View style={styles.headerRow}>
-                <Text accessibilityRole="header" style={styles.title}>@{account.username}</Text>
+                <View style={styles.accountHeading}>
+                    <AccountAvatar account={account} styles={styles} />
+                    <Text accessibilityRole="header" style={[styles.title, styles.accountName]}>@{account.username}</Text>
+                </View>
                 <AdminButton styles={styles} label="Close details" disabled={busy} onPress={() => selectAccount()} />
             </View>
             <View style={styles.controls}>
@@ -502,6 +523,7 @@ export default function AdminDashboard() {
                                                 </View>
                                                 {pageStatus ?? (requests.length ? requests.map(item => (
                                                     <View key={item.id} style={styles.row}>
+                                                        <AccountAvatar account={item.account} styles={styles} />
                                                         <View style={styles.rowCopy}>
                                                             <Text style={styles.strong}>@{item.account.username}</Text>
                                                             <Text style={styles.muted}>{showDate(item.created_at)} · {item.requested_by_username
@@ -542,6 +564,7 @@ export default function AdminDashboard() {
                                                 <Text style={styles.muted}>{search ? 'Results for “' + search + '”' : 'Newest accounts first'}</Text>
                                                 {pageStatus ?? (accounts.length ? accounts.map(item => (
                                                     <View key={item.id} style={styles.row}>
+                                                        <AccountAvatar account={item} styles={styles} />
                                                         <View style={styles.rowCopy}>
                                                             <Text style={styles.strong}>@{item.username}</Text>
                                                             {item.email ? <Text style={styles.muted}>{item.email}</Text> : null}

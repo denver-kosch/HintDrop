@@ -59,6 +59,7 @@ export function mountAdminRoutes(app, {
         const accounts = await db.query(`
             with directory as (
                 select u.id, u.username, u.created_at, u.suspended_at,
+                       case when u.has_pfp then '/images/profilePic/' || u.id || '.png?v=' || coalesce(u.pfp_version, 0) end as "profilePic",
                        case when $3::boolean then u.email else null end as email,
                        case when u.auth_user_id = $2::uuid then 'superadmin'
                             when a.user_id is not null then 'admin' else 'user' end as role
@@ -67,7 +68,7 @@ export function mountAdminRoutes(app, {
                 where u.auth_user_id is not null
                   and (lower(u.username) like $1 or ($3::boolean and lower(u.email) like $1))
             )
-            select id, username, email, role, created_at, suspended_at
+            select id, username, email, role, created_at, suspended_at, "profilePic"
             from directory
             where $4 = 'all' or ($4 = 'staff' and role in ('admin', 'superadmin')) or role = $4 or ($4 = 'suspended' and suspended_at is not null)
             order by case when $1 <> '%' then username end, created_at desc, id desc
