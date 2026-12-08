@@ -173,7 +173,7 @@ const SupabaseSession = ({ children }: { children: ReactNode }) => {
                         <>
                             <ScreenHeading title="Couldn't sign in with Google" subtitle={googleError} glyph="user" />
                             <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => setGoogleError('')}>
-                                <Text style={styles.buttonText}>Back to HintDrop</Text>
+                                <Text style={styles.buttonText}>Back to Kindwink</Text>
                             </TouchableOpacity>
                         </>
                     ) : finishingGoogle || !current ? <ActivityIndicator accessibilityLabel="Checking your sign-in" /> : (

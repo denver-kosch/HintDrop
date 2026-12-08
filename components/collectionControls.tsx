@@ -7,6 +7,7 @@ import type { GiftPriority } from '@/types';
 type ButtonProps = {
     label: string;
     accessibilityLabel?: string;
+    badge?: string;
     styles: ListStylesProps;
     onPress: () => void;
     tone?: 'primary' | 'secondary' | 'danger' | 'quietDanger';
@@ -14,13 +15,15 @@ type ButtonProps = {
     style?: ViewStyle;
 };
 
-export const CollectionButton = ({ label, accessibilityLabel, styles, onPress, tone = 'secondary', disabled = false, style }: ButtonProps) => (
+export const CollectionButton = ({ label, accessibilityLabel, badge, styles, onPress, tone = 'secondary', disabled = false, style }: ButtonProps) => (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
         style={({ pressed }) => [
             tone === 'primary' ? styles.button : tone === 'danger' ? styles.dangerButton : tone === 'quietDanger' ? styles.quietDanger : styles.secondaryButton,
-            style, (pressed || disabled) && styles.pressed,
+            style, badge && styles.buttonWithBadge, (pressed || disabled) && styles.pressed,
         ]}>
-        <Text style={tone === 'primary' ? styles.buttonText : tone === 'danger' || tone === 'quietDanger' ? styles.dangerText : styles.secondaryButtonText}>{label}</Text>
+        <Text style={[tone === 'primary' ? styles.buttonText : tone === 'danger' || tone === 'quietDanger' ? styles.dangerText : styles.secondaryButtonText,
+            badge ? styles.buttonWithBadgeLabel : undefined]}>{label}</Text>
+        {badge ? <Text style={styles.buttonBadge} aria-hidden>{badge}</Text> : null}
     </Pressable>
 );
 

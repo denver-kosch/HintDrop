@@ -61,7 +61,7 @@ export const requireAuth = async (req, res, next) => {
 		if (USE_SUPABASE_AUTH) {
 			const account = await getSupabaseUser(req);
 			const profile = await User.findOne({ where: { auth_user_id: account.id }, attributes: ['id', 'suspended_at', 'suspended_until'] });
-			if (!profile) throw new ApiError(403, 'Choose a HintDrop username first');
+			if (!profile) throw new ApiError(403, 'Choose a Kindwink username first');
             if (isSuspended(profile)) throw suspendedAccountError();
 			req.user = { id: profile.id };
 			req.authAccount = { id: account.id, email: account.email };

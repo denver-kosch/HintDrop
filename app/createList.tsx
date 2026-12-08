@@ -70,26 +70,28 @@ const CreateList = () => {
                                 accessibilityLabel="Description (optional)" value={description} onChangeText={setDescription} multiline editable={!saving}
                             />
                         </View>
-                        <View style={styles.privacy}>
-                            <View style={styles.privacyText}>
-                                <Text style={styles.label}>Allow sharing later</Text>
-                                <Text style={styles.hint}>{guided
-                                    ? 'Turn this on if you plan to share the list. No one gets access until you choose who to share it with.'
-                                    : shareable ? 'No one gets access until you share it.' : 'Only you can see this list.'}</Text>
+                        <View style={styles.options}>
+                            <View style={styles.privacy}>
+                                <View style={styles.privacyText}>
+                                    <Text style={styles.label}>Allow sharing later</Text>
+                                    <Text style={styles.hint}>{guided
+                                        ? 'Keep the list private until you choose who to share it with.'
+                                        : shareable ? 'No one gets access until you share it.' : 'Only you can see this list.'}</Text>
+                                </View>
+                                <Switch
+                                    accessibilityLabel="Allow sharing later" value={shareable} onValueChange={setShareable} disabled={saving}
+                                    trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }}
+                                    thumbColor={styles.switchThumb.color}
+                                />
                             </View>
-                            <Switch
-                                accessibilityLabel="Allow sharing later" value={shareable} onValueChange={setShareable} disabled={saving}
-                                trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }}
-                                thumbColor={styles.switchThumb.color}
-                            />
-                        </View>
-                        <View style={styles.privacy}>
-                            <View style={styles.privacyText}>
-                                <Text style={styles.label}>Mark list 18+</Text>
-                                <Text style={styles.hint}>Shared recipients must confirm they are 18 or older before seeing the list.</Text>
+                            <View style={styles.privacy}>
+                                <View style={styles.privacyText}>
+                                    <Text style={styles.label}>Mark list 18+</Text>
+                                    <Text style={styles.hint}>People you share with must confirm they are 18 or older.</Text>
+                                </View>
+                                <Switch accessibilityLabel="Mark list 18+" value={adult} onValueChange={setAdult} disabled={saving}
+                                    trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }} />
                             </View>
-                            <Switch accessibilityLabel="Mark list 18+" value={adult} onValueChange={setAdult} disabled={saving}
-                                trackColor={{ false: styles.switchTrack.backgroundColor, true: styles.switchTrack.color }} />
                         </View>
                         {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
                         <View style={styles.actions}>

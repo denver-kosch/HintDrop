@@ -4,7 +4,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
-    { "pattern": "hintdrop.denverandkylan.com", "custom_domain": true }
+    { "pattern": "hintdrop.denverandkylan.com", "custom_domain": true },
+    { "pattern": "kindwink.denverandkylan.com", "custom_domain": true }
   ],
   "assets": {
     "directory": "../../dist",

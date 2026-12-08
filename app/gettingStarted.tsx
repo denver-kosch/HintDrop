@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import { CollectionBack, CollectionButton, CollectionRow } from '@/components/collectionControls';
 import ScreenHeading from '@/components/screenHeading';
+import ShoppingGuideStep from '@/components/shoppingGuideStep';
 import { useAppNavigation } from '@/hooks/appNav';
 import { useProfile, useToken } from '@/hooks/storeHooks';
 import apiCall from '@/services/apiCall';
@@ -67,20 +68,19 @@ const GettingStartedPage = () => {
             </View>
         );
         if (!sharedLists.length) return (
-            <View style={styles.card}>
-                <Text style={styles.cardTitle}>No lists shared with you yet</Text>
-                <Text style={styles.muted}>Ask the person to share their list with your HintDrop username{username ? ': ' : '.'}
+            <ShoppingGuideStep step={1} title="No lists shared with you yet" styles={styles}>
+                <Text style={styles.muted}>Ask the person to share their list with your Kindwink username{username ? ': ' : '.'}
                     {username ? <Text selectable style={styles.cardTitle}>@{username}</Text> : null}
                 </Text>
+                <Text style={styles.muted}>If someone sent you an invite link, open it to join their list.</Text>
                 <CollectionButton label="Check again" styles={styles} onPress={reloadLists} />
-            </View>
+            </ShoppingGuideStep>
         );
         return null;
     };
 
     const title = task === 'make' ? 'Make a gift list' : task === 'shop' ? 'Find a gift for someone' : 'Help me get started';
-    const subtitle = !task ? 'What are you here to do?' : task === 'shop' && token && !loading && !error && sharedLists.length
-        ? 'Tap a list that was shared with you.' : undefined;
+    const subtitle = !task ? 'What are you here to do?' : undefined;
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -90,16 +90,23 @@ const GettingStartedPage = () => {
                 data={task === 'shop' && token && !loading && !error ? sharedLists : []}
                 keyExtractor={list => String(list.id)}
                 ListHeaderComponent={
-                    <View style={styles.intro}>
-                        <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
-                        <ScreenHeading title={title} subtitle={subtitle} glyph={task === 'shop' ? 'box' : 'list'} />
-                    </View>
+                    <>
+                        <View style={styles.intro}>
+                            <CollectionBack label="Back" styles={styles} onPress={() => navigation.goBack()} />
+                            <ScreenHeading title={title} subtitle={subtitle} glyph={task === 'shop' ? 'box' : 'list'} />
+                        </View>
+                        {task === 'shop' && token && !loading && !error && sharedLists.length > 0 ? (
+                            <ShoppingGuideStep step={1} title="Choose their list" styles={styles}>
+                                <Text style={styles.muted}>Tap the list shared by the person you're shopping for.</Text>
+                            </ShoppingGuideStep>
+                        ) : null}
+                    </>
                 }
                 ListEmptyComponent={renderStep() ?? undefined}
                 renderItem={({ item: list }) => (
                     <CollectionRow title={list.name || 'Untitled list'} subtitle={list.description}
                         caption={list.owner ? `Shared by @${list.owner}` : undefined} styles={styles}
-                        onPress={() => navigation.navigate('ListDetail', { id: list.id, guide: 'shop' })} />
+                        onPress={() => navigation.push('ListDetail', { id: list.id, guide: 'shop' })} />
                 )}
             />
         </SafeAreaView>

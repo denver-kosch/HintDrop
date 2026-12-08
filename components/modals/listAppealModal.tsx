@@ -44,7 +44,7 @@ export default function ListAppealModal({ listId, onClose }: { listId: number; o
     };
 
     return (
-        <ListModalFrame title="Appeal list closure" subtitle="Only HintDrop staff will see your appeal." onClose={close}>
+        <ListModalFrame title="Appeal list closure" subtitle="Only Kindwink staff will see your appeal." onClose={close}>
             {pending ? <Text accessibilityLiveRegion="polite" style={styles.hint}>
                 Your appeal is waiting for review. The list stays closed in the meantime. We’ll post the decision on Home.
             </Text> : appeal !== undefined ? (

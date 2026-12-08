@@ -23,7 +23,7 @@ export default function JoinListPage() {
     const useLink = (value: string) => {
         const token = readInviteLink(value);
         if (!token) {
-            setError('That does not look like a HintDrop invite link.');
+            setError('That does not look like a Kindwink invite link.');
             return;
         }
         setError('');
@@ -66,7 +66,7 @@ export default function JoinListPage() {
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.authStack}>
                         <ScreenHeading title="Join a list" glyph="share"
-                            subtitle={invite ? "You've been invited to view a wishlist." : 'Open or paste a HintDrop invite link.'} />
+                            subtitle={invite ? "You've been invited to view a wishlist." : 'Open or paste a Kindwink invite link.'} />
                         <View style={styles.form}>
                             {!invite ? (
                                 <>

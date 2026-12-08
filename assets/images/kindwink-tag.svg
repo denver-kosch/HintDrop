@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g transform="rotate(-14 256 256)">
+    <mask id="eyes">
+      <rect width="512" height="512" fill="white"/>
+      <circle cx="211" cy="225" r="19" fill="black"/>
+      <path d="M261 225c13-21 41-21 54 0" fill="none" stroke="black" stroke-width="15" stroke-linecap="round"/>
+    </mask>
+    <path d="M237 111a32 32 0 0 1 38 0l78 59a33 33 0 0 1 13 26v158a33 33 0 0 1-33 33H179a33 33 0 0 1-33-33V196a33 33 0 0 1 13-26z" fill="#A9B6FF" mask="url(#eyes)"/>
+  </g>
+</svg>

@@ -1,4 +1,5 @@
 import ScreenHeading from '@/components/screenHeading';
+import ShoppingGuideStep from '@/components/shoppingGuideStep';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -54,7 +55,7 @@ const ListDetailsPage = () => {
                 if (error instanceof Error && 'code' in error && error.code === 'LIST_ADULT_WARNING') setAdultWarning(true);
                 else if (error instanceof Error && 'code' in error && error.code === 'LIST_CLOSED') {
                     setClosed(true);
-                    setLoadError('HintDrop staff closed this list. Its gifts are no longer available.');
+                    setLoadError('Kindwink staff closed this list. Its gifts are no longer available.');
                 } else setLoadError("Couldn't load this list.");
             }
         } finally {
@@ -101,6 +102,7 @@ const ListDetailsPage = () => {
     };
     const isOwner = list?.role === 'owner';
     const ownerClosed = Boolean(isOwner && list?.is_closed);
+    const shoppingGuide = guide === 'shop' && Boolean(list && !isOwner);
     const canDeleteGift = isOwner || (list?.role === 'editor' && !list.is_closed);
     const removeGift = async () => {
         if (!actionGift) return;
@@ -118,12 +120,17 @@ const ListDetailsPage = () => {
     ) : null;
 
     const renderGuide = () => {
-        if (guide === 'shop' && !isOwner && gifts.length) return (
-            <View style={[styles.card, styles.guideCard]}>
-                <Text style={styles.cardTitle}>Choose a gift</Text>
-                <Text style={styles.muted}>Tap a gift below to see its details and whether you can reserve it.</Text>
-            </View>
-        );
+        if (shoppingGuide && gifts.length) {
+            const noNewGifts = gifts.every(gift => gift.reservation === 'taken' || gift.reservation === 'mine');
+            return (
+                <ShoppingGuideStep step={2} title={noNewGifts ? 'No new gifts to reserve' : 'Choose a gift'} styles={styles}>
+                    <Text style={styles.muted}>{noNewGifts
+                        ? 'Try another list for more ideas, or open a gift you already reserved to see its details.'
+                        : 'Look for Available to reserve under a gift. Tap it to see the details and reserve it.'}</Text>
+                    {noNewGifts ? <CollectionButton label="Choose another list" styles={styles} onPress={() => navigation.goBack()} /> : null}
+                </ShoppingGuideStep>
+            );
+        }
         if (guide !== 'make' || !isOwner || ownerClosed) return null;
         if (!gifts.length) return (
             <View style={[styles.card, styles.guideCard]}>
@@ -135,7 +142,7 @@ const ListDetailsPage = () => {
             <View style={[styles.card, styles.guideCard]}>
                 <Text style={styles.cardTitle}>Ready to share?</Text>
                 <Text style={styles.muted}>{list?.is_shareable
-                    ? 'Tap Share, then search for the person by their HintDrop username. You can also keep the list to yourself.'
+                    ? 'Tap Share, then search for the person by their Kindwink username. You can also keep the list to yourself.'
                     : 'To share, tap Edit list and turn on Allow new shares. Then tap Share and search by username.'}</Text>
             </View>
         );
@@ -204,7 +211,12 @@ const ListDetailsPage = () => {
                         )}
                     </>
                 }
-                ListEmptyComponent={!loading && !loadError && !adultWarning ? (
+                ListEmptyComponent={!loading && !loadError && !adultWarning ? shoppingGuide ? (
+                    <ShoppingGuideStep step={2} title="No gifts on this list yet" styles={styles}>
+                        <Text style={styles.muted}>Try another shared list or check this one again later.</Text>
+                        <CollectionButton label="Choose another list" styles={styles} onPress={() => navigation.goBack()} />
+                    </ShoppingGuideStep>
+                ) : (
                     <View style={styles.card}>
                         <Text style={styles.cardTitle}>No gifts yet</Text>
                         <Text style={styles.muted}>{isOwner ? 'Add a gift to get this list started.' : "There's nothing on this list yet."}</Text>
@@ -217,7 +229,10 @@ const ListDetailsPage = () => {
                             ? `You reserved ${item.reservedQuantity}` : 'Reserved by you') : item.reservation === 'taken' ? 'Reserved' : undefined,
                         item.availableQuantity !== undefined && (item.quantity ?? 1) > 1 ? `${item.availableQuantity} available` : undefined].filter(Boolean).join(' · ');
                     return <CollectionRow title={item.name || 'Untitled gift'} subtitle={details || undefined} styles={styles}
-                        onPress={() => navigation.navigate('GiftDetail', { id: item.id, guided: guide === 'shop' })}
+                        caption={shoppingGuide && item.reservation === 'available' ? 'Available to reserve' : undefined}
+                        onPress={() => shoppingGuide
+                            ? navigation.push('GiftDetail', { id: item.id, guided: true })
+                            : navigation.navigate('GiftDetail', { id: item.id, guided: false })}
                         onActions={canDeleteGift ? () => setActionGift(item) : undefined} />;
                 }}
             />

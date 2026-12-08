@@ -41,7 +41,7 @@ export const signInWithGoogle = async () => {
     if (!googleSignInEnabled || !supabase || !supabaseUrl || !supabaseKey) return;
     const web = Platform.OS === 'web';
     if (isExpoGo) {
-        throw new Error('Google sign-in needs a HintDrop development build. Expo Go cannot open the return link.');
+        throw new Error('Google sign-in needs a Kindwink development build. Expo Go cannot open the return link.');
     }
 
     await prepareAuthPkce();
@@ -53,8 +53,15 @@ export const signInWithGoogle = async () => {
     }).catch(() => null).finally(() => clearTimeout(timeout));
     if (!response?.ok) throw new Error('Could not reach the sign-in service. Please try again.');
     const settings = await response.json();
-    if (!settings.external?.google) throw new Error('Google sign-in is not enabled for this HintDrop project yet.');
-    const redirectTo = web ? window.location.origin + '/' : nativeReturn;
+    if (!settings.external?.google) throw new Error('Google sign-in is not enabled for this Kindwink project yet.');
+    let redirectTo = nativeReturn;
+    if (web) {
+        const origin = window.location.origin;
+        const isBetaAddress = process.env.EXPO_PUBLIC_HINTDROP_WEB_BETA === '1'
+            && origin === process.env.EXPO_PUBLIC_HINTDROP_INVITE_ORIGIN;
+        // Supabase matches the configured redirect exactly, including the trailing slash.
+        redirectTo = isBetaAddress ? origin : origin + '/';
+    }
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

@@ -4,6 +4,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { CollectionButton, CollectionRow } from '@/components/collectionControls';
+import KindwinkMark from '@/components/kindwinkMark';
 import ListModalFrame from '@/components/modals/listModalFrame';
 import ProductLinkCapture from '@/components/productLinkCapture';
 import ReportUpdates from '@/components/reportUpdates';
@@ -96,7 +97,7 @@ export default function HomePage() {
     const renderQuickAdd = () => (
         <View style={styles.homeHero}>
             <View style={styles.homeHeroHeading}>
-                <View style={styles.homeDropMark}><HintGlyph name="drop" color={styles.homeDropColor.color} size={26} /></View>
+                <View style={styles.homeDropMark}><KindwinkMark size={38} /></View>
                 <View style={styles.cardContent}>
                     <Text accessibilityRole="header" style={styles.homeHeroTitle}>Drop a hint</Text>
                     <Text style={styles.homeHeroCopy}>{destination ? 'Save a gift idea before you forget it.' : 'Give your gift ideas a place to live.'}</Text>
@@ -160,7 +161,7 @@ export default function HomePage() {
         if (!token) return (
             <View style={styles.homeHero}>
                 <View style={styles.homeHeroHeading}>
-                    <View style={styles.homeDropMark}><HintGlyph name="drop" color={styles.homeDropColor.color} size={26} /></View>
+                    <View style={styles.homeDropMark}><KindwinkMark size={38} /></View>
                     <Text style={[styles.homeHeroTitle, styles.cardContent]}>Good gifts start with a hint.</Text>
                 </View>
                 <Text style={styles.homeHeroCopy}>Log in to make a list and save ideas as they come to you.</Text>
@@ -190,7 +191,7 @@ export default function HomePage() {
             <KeyboardAvoidingView style={styles.homeKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView style={styles.container} contentContainerStyle={styles.homeContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.homeIntro}>
-                        <Text style={styles.homeBrand}>HintDrop</Text>
+                        <Text style={styles.homeBrand}>Kindwink</Text>
                         <Text accessibilityRole="header" style={styles.header}>{token && first_name ? `Hi, ${first_name}` : 'Home'}</Text>
                     </View>
 

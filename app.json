@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "HintDrop",
+    "name": "Kindwink",
     "slug": "HintDrop",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/kindwink-icon.png",
     "owner": "dkosch1",
     "scheme": [
       "myapp",
@@ -17,29 +17,29 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#fff9e2"
+        "foregroundImage": "./assets/images/kindwink-adaptive.png",
+        "backgroundColor": "#151834"
       }
     },
     "web": {
       "bundler": "metro",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./deploy/cloudflare/web/icons/kindwink-192.png"
     },
     "plugins": [
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/kindwink-mark.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#fff9e2"
+          "backgroundColor": "#151834"
         }
       ],
       "expo-web-browser",
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow HintDrop to access the photos you choose for your profile and gifts.",
+          "photosPermission": "Allow Kindwink to access the photos you choose for your profile and gifts.",
           "cameraPermission": false,
           "microphonePermission": false
         }

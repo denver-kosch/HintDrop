@@ -30,7 +30,7 @@ export const getSupabaseUser = async req => {
 	return user;
 };
 
-export const suspendedAccountError = () => new ApiError(403, 'Your HintDrop account is suspended.', 'ACCOUNT_SUSPENDED');
+export const suspendedAccountError = () => new ApiError(403, 'Your Kindwink account is suspended.', 'ACCOUNT_SUSPENDED');
 
 const findProfile = async id => {
     const profile = await User.findOne({ where: { auth_user_id: id }, attributes: [...profileFields, 'suspended_at', 'suspended_until'] });
@@ -64,7 +64,7 @@ export const createSupabaseProfile = async (req, res) => {
 		if (!(error instanceof UniqueConstraintError)) throw error;
 		const profile = await findProfile(account.id);
 		if (profile) return { status: 200, content: { profile } };
-		if (error.fields?.email) throw new ApiError(409, 'A HintDrop profile already uses this email. No accounts were linked.');
+		if (error.fields?.email) throw new ApiError(409, 'A Kindwink profile already uses this email. No accounts were linked.');
 		throw new ApiError(409, 'That username is taken.');
 	}
 	return { status: 201, content: { profile: await findProfile(account.id) } };

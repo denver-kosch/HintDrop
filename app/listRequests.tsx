@@ -145,7 +145,7 @@ export default function ListRequestsPage() {
             {selected ? (
                 <ListModalFrame title={`${selected.action === 'block' ? 'Block' : 'Report'} @${selected.request.username}`}
                     subtitle={selected.action === 'block' ? 'This also removes access to lists you already share with each other.'
-                        : 'Only HintDrop staff can see your report. This also declines the request.'}
+                        : 'Only Kindwink staff can see your report. This also declines the request.'}
                     onClose={closeAction}>
                     {selected.action === 'report' ? <>
                         {Object.entries(reasons).map(([key, label]) => (

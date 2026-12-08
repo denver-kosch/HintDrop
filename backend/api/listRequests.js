@@ -44,18 +44,14 @@ export const sendListRequest = async (req, res) => {
             [target.id, listId], transaction);
         if (member) throw new ApiError(409, 'This user already has access to this list.');
 
-        await sequelize.query(`
-            update public.list_share_requests set status = 'closed', resolved_at = now()
-            where sender_id = $1 and recipient_id = $2 and status = 'pending' and created_at <= now() - interval '7 days'
-        `, { bind: [sender, target.id], transaction });
         const [recent] = await select(sequelize, `
-            select status from public.list_share_requests where sender_id = $1 and recipient_id = $2
+            select status from public.list_share_requests where sender_id = $1 and recipient_id = $2 and list_id = $3
               and (status = 'pending' or (status = 'declined' and resolved_at > now() - interval '48 hours'))
             order by (status = 'pending') desc limit 1
-        `, [sender, target.id], transaction);
+        `, [sender, target.id, listId], transaction);
         if (recent) throw new ApiError(409, recent.status === 'pending'
-            ? 'You already have a pending list request for this person.'
-            : 'Wait before sending another request to this person.');
+            ? 'You already sent this person a request for this list.'
+            : 'Wait before sending another request for this list.');
 
         const [{ count }] = await select(sequelize, `
             select count(*)::integer as count from public.list_share_requests
@@ -83,11 +79,11 @@ export const getListRequests = async (req, res) => {
             join public.lists l on l.id = r.list_id and l.is_shareable and l.closed_at is null
             join public.userlists owner on owner.list_id = l.id and owner.user_id = r.sender_id
                 and owner.role = 'owner' and owner.archived_at is null
-            where r.recipient_id = $1 and r.status = 'pending' and r.created_at > now() - interval '7 days'
+            where r.recipient_id = $1 and r.status = 'pending'
               and not exists (select 1 from public.userlists m where m.user_id = $1 and m.list_id = r.list_id and m.archived_at is null)
               and not exists (select 1 from public.user_blocks b where
                 (b.blocker_id = $1 and b.blocked_id = r.sender_id) or (b.blocked_id = $1 and b.blocker_id = r.sender_id))
-            order by r.id desc limit 50
+            order by r.id desc
         `, [userId]),
     ]);
     return { status: 200, content: {
@@ -134,8 +130,7 @@ export const respondToListRequest = async (req, res) => {
 
         const [request] = await select(sequelize, `
             select sender_id, list_id, role from public.list_share_requests
-            where id = $1 and recipient_id = $2 and status = 'pending'
-              and created_at > now() - interval '7 days' for update
+            where id = $1 and recipient_id = $2 and status = 'pending' for update
         `, [requestId, userId], transaction);
         if (!request) throw unavailable();
 

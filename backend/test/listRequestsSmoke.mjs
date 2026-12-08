@@ -43,8 +43,14 @@ try {
         method: 'POST', headers: { Authorization: 'Bearer ' + jwt.sign({ id: owner.id }, process.env.SECRET),
             'Content-Type': 'application/json' }, body: JSON.stringify({ username: recipient.username }),
     })));
-    assert.deepEqual(sent.map(res => res.status).sort(), [202, 409]);
-    const [incoming] = await requests(recipient);
+    assert.deepEqual(sent.map(res => res.status).sort(), [202, 202]);
+    await send(first, owner, recipient, 409);
+    await sequelize.query("update public.list_share_requests set created_at = now() - interval '8 days'");
+    const pending = await requests(recipient);
+    assert.equal(pending.length, 2);
+    const incoming = pending.find(request => request.name === 'Birthday');
+    const adultRequest = pending.find(request => request.adult);
+    assert.equal(adultRequest.name, null);
     assert.equal(incoming.username, owner.username);
     assert.equal(new URL(incoming.profilePic, base).pathname, `/images/profilePic/${owner.id}.png`);
     assert.equal(new URL(incoming.profilePic, base).searchParams.get('v'), '4');
@@ -55,8 +61,7 @@ try {
     await call(recipient, '/lists/' + adult, 404);
     await respond(recipient, incoming.id, 'decline', 200);
     await send(first, owner, recipient, 409);
-    assert.deepEqual(await requests(recipient), []);
-    await sequelize.query("update public.list_share_requests set resolved_at = now() - interval '49 hours'");
+    assert.deepEqual((await requests(recipient)).map(request => request.id), [adultRequest.id]);
 
     await call(recipient, inbox, 200, 'PATCH', { enabled: false });
     await send(first, owner, recipient, 403);
@@ -69,10 +74,8 @@ try {
     assert.equal(memberWithPhoto.username, recipient.username);
     assert.equal(new URL(memberWithPhoto.profilePic, base).searchParams.get('v'), '2');
     await call(recipient, inbox, 200, 'PATCH', { enabled: true });
-    await send(adult, owner, recipient, 202);
-    const [adultRequest] = await requests(recipient);
-    assert.equal(adultRequest.name, null);
-    assert.equal(adultRequest.adult, true);
+    await send(adult, owner, recipient, 409);
+    assert.deepEqual((await requests(recipient)).map(request => request.id), [adultRequest.id]);
     assert.equal((await respond(recipient, adultRequest.id, 'accept', 200)).listId, adult);
     assert.deepEqual(await requests(recipient), []);
     const [member] = await sequelize.query('select role, adult_ack_version from public.userlists where user_id = $1 and list_id = $2',
@@ -110,7 +113,11 @@ try {
 
     const blockList = await makeList(owner, 'Request to block');
     await send(blockList, owner, recipient, 202);
-    const [toBlock] = await requests(recipient);
+    const anotherBlockList = await makeList(owner, 'Another pending request');
+    await send(anotherBlockList, owner, recipient, 202);
+    const beforeBlock = await requests(recipient);
+    assert.equal(beforeBlock.length, 2);
+    const [toBlock] = beforeBlock;
     const invite = await call(owner, '/lists/' + blockList + '/invites', 201, 'POST');
     await respond(recipient, toBlock.id, 'block', 200);
     assert.deepEqual(await requests(recipient), []);

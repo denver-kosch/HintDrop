@@ -103,7 +103,7 @@ const AddGiftPage = () => {
                 return;
             }
             if (!details.title && !details.price) {
-                setLookupNote("This store didn't provide details HintDrop could read. You can still enter them by hand.");
+                setLookupNote("This store didn't provide details Kindwink could read. You can still enter them by hand.");
                 return;
             }
             const { title, price: foundPrice } = details;
@@ -111,7 +111,7 @@ const AddGiftPage = () => {
             if (foundPrice) setPrice(current => current.trim() ? current : foundPrice);
             setLookupNote(details.price
                 ? "Review the store's price and details before saving. Existing entries were kept."
-                : 'Found a product name, but no clear USD price. You can enter the price yourself.');
+                : 'Name found. Enter a price if you want to include one.');
         } catch (err) {
             if (!controller.signal.aborted) setLookupNote(err instanceof Error && err.message.startsWith('Too many lookups')
                 ? err.message : "Couldn't look up this link. You can still enter the details by hand.");
@@ -218,10 +218,10 @@ const AddGiftPage = () => {
             <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.intro}>
-                        <ScreenHeading title={editing ? 'Edit gift' : 'Add a gift'} glyph="box" tone="violet"
+                        <ScreenHeading compact title={editing ? 'Edit gift' : 'Add a gift'} glyph="box" tone="violet"
                             subtitle={params?.guided
-                                ? 'Type a gift name, or paste a Product link and tap Look up details. Then tap Add gift.'
-                                : editing ? 'Update the details so people know what to look for.' : 'Only a name is required. Add details to make the gift easier to find.'} />
+                                ? 'Type a name or paste a link and look up the details.'
+                                : editing ? undefined : 'Only the gift name is required.'} />
                     </View>
                     <View style={styles.form}>
                         <View style={styles.field}>
@@ -231,13 +231,15 @@ const AddGiftPage = () => {
                         </View>
                         <View style={styles.field}>
                             <Text style={styles.label}>Product link (optional)</Text>
-                            <TextInput style={styles.input} accessibilityLabel="Product link (optional)" keyboardType="url"
-                                autoCapitalize="none" autoCorrect={false} placeholder="https://…" placeholderTextColor={placeholderColor}
-                                maxLength={MAX_PRODUCT_LINK_LENGTH} value={url} onChangeText={changeLink} editable={!saving} />
-                            {url.trim() ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: lookingUp || saving, busy: lookingUp }}
-                                disabled={lookingUp || saving} style={[styles.secondaryButton, (lookingUp || saving) && styles.disabled]} onPress={lookupDetails}>
-                                <Text style={styles.secondaryButtonText}>{lookingUp ? 'Looking up details…' : 'Look up details'}</Text>
-                            </TouchableOpacity> : null}
+                            <View style={styles.linkRow}>
+                                <TextInput style={[styles.input, styles.linkInput]} accessibilityLabel="Product link (optional)" keyboardType="url"
+                                    autoCapitalize="none" autoCorrect={false} placeholder="https://…" placeholderTextColor={placeholderColor}
+                                    maxLength={MAX_PRODUCT_LINK_LENGTH} value={url} onChangeText={changeLink} editable={!saving} />
+                                {url.trim() ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: lookingUp || saving, busy: lookingUp }}
+                                    disabled={lookingUp || saving} style={[styles.lookupButton, (lookingUp || saving) && styles.disabled]} onPress={lookupDetails}>
+                                    <Text style={styles.secondaryButtonText}>{lookingUp ? 'Looking up…' : 'Look up details'}</Text>
+                                </TouchableOpacity> : null}
+                            </View>
                             {lookupNote ? <Text style={styles.hint} accessibilityLiveRegion="polite">{lookupNote}</Text> : null}
                         </View>
                         <View style={styles.row}>
@@ -271,23 +273,27 @@ const AddGiftPage = () => {
                         </View>
                         <View style={styles.field}>
                             <Text style={styles.label}>Photo (optional)</Text>
-                            {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.preview} resizeMode="contain"
-                                accessibilityLabel={image ? 'Selected gift photo' : 'Current gift photo'} /> : null}
-                            <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={pickImage}>
-                                <Text style={styles.secondaryButtonText}>{image || editing?.has_image ? 'Change photo' : 'Choose photo'}</Text>
-                            </TouchableOpacity>
-                            {image ? <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={() => setImage(null)}>
-                                <Text style={styles.secondaryButtonText}>{editing?.has_image ? 'Keep current photo' : 'Remove selected photo'}</Text>
-                            </TouchableOpacity> : null}
+                            <View style={styles.photoRow}>
+                                {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.preview} resizeMode="contain"
+                                    accessibilityLabel={image ? 'Selected gift photo' : 'Current gift photo'} /> : null}
+                                <View style={styles.photoActions}>
+                                    <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={pickImage}>
+                                        <Text style={styles.secondaryButtonText}>{image || editing?.has_image ? 'Change photo' : 'Choose photo'}</Text>
+                                    </TouchableOpacity>
+                                    {image ? <TouchableOpacity style={styles.quietButton} accessibilityRole="button" disabled={saving} onPress={() => setImage(null)}>
+                                        <Text style={styles.hint}>{editing?.has_image ? 'Keep current photo' : 'Remove selected photo'}</Text>
+                                    </TouchableOpacity> : null}
+                                </View>
+                            </View>
                         </View>
                         {(!listId && !editing) || error ? <Text style={styles.errorText} accessibilityRole="alert">{error || 'Open a list first to add a gift.'}</Text> : null}
-                        <View style={styles.actions}>
-                            <TouchableOpacity style={[styles.button, !canSubmit && styles.disabled]} accessibilityRole="button"
+                        <View style={styles.submitRow}>
+                            <TouchableOpacity style={styles.quietButton} accessibilityRole="button" disabled={saving} onPress={finish}>
+                                <Text style={styles.secondaryButtonText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.button, styles.submitButton, !canSubmit && styles.disabled]} accessibilityRole="button"
                                 accessibilityState={{ disabled: !canSubmit, busy: saving }} disabled={!canSubmit} onPress={submitGift}>
                                 <Text style={styles.buttonText}>{saving ? (editing ? 'Saving…' : 'Adding…') : (editing ? 'Save changes' : 'Add gift')}</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={styles.secondaryButton} accessibilityRole="button" disabled={saving} onPress={finish}>
-                                <Text style={styles.secondaryButtonText}>Cancel</Text>
                             </TouchableOpacity>
                         </View>
                     </View>

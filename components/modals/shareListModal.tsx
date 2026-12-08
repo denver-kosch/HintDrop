@@ -289,7 +289,7 @@ const ShareListModal = ({ onClose, list }: ShareListModalProps) => {
             {exporting ? <ExportWishlist listId={list.id} onBack={() => setExporting(false)} /> : <>
                 {!removeTarget && !selected && !query ? (
                     <View style={styles.recipientInfo}>
-                        <Text accessibilityRole="header" style={styles.label}>Send to someone without HintDrop</Text>
+                        <Text accessibilityRole="header" style={styles.label}>Send to someone without Kindwink</Text>
                         <Text style={styles.hint}>Send the wishlist as text. They won't need an invite, an account, or an iPhone.</Text>
                         <TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={() => setExporting(true)}>
                             <Text style={styles.secondaryButtonText}>Export wishlist</Text>

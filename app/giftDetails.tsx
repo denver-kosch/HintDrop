@@ -1,12 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, ScrollView, Text, TextInput, View } from 'react-native';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import { CollectionBack, CollectionButton, RowActionsButton, formatGiftPrice, PRIORITY_LABELS } from '@/components/collectionControls';
 import { useAppNavigation } from '@/hooks/appNav';
 import QuickActionModal from '@/components/modals/quickActionModal';
+import ShoppingGuideStep from '@/components/shoppingGuideStep';
 import { HintGlyph } from '@/hooks/icons';
-import ScreenHeading from '@/components/screenHeading';
 import apiCall from '@/services/apiCall';
 import { getGiftPhoto } from '@/services/giftPhoto';
 import { useGiftDetailStyles } from '@/styles';
@@ -29,13 +29,19 @@ const GiftDetailsPage = () => {
     const [photoUri, setPhotoUri] = useState<string>();
     const [photoStatus, setPhotoStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
     const [giftActionsOpen, setGiftActionsOpen] = useState(false);
+    const [titleExpanded, setTitleExpanded] = useState(false);
     const [retry, setRetry] = useState(0);
+    const [justReserved, setJustReserved] = useState(false);
+    const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+    const reservationTop = useRef(0);
 
     useFocusEffect(useCallback(() => {
         const controller = new AbortController();
         setLoading(true);
         setLoadError('');
         setGift(null);
+        setTitleExpanded(false);
+        setJustReserved(false);
         setEditingReservation(false);
         setReservationQuantity('1');
         setPhotoUri(undefined);
@@ -77,6 +83,8 @@ const GiftDetailsPage = () => {
                 method: 'PATCH', ...(quantity === undefined ? {} : { body: { quantity } }),
             });
             const { reservation, purchased, reservedQuantity, availableQuantity } = result;
+            if (guided && action === 'reserve' && gift.reservation === 'available' && reservation === 'mine') setJustReserved(true);
+            if (action === 'unreserve') setJustReserved(false);
             setGift(current => current?.id === id ? { ...current, reservation, purchased, reservedQuantity, availableQuantity } : current);
             setEditingReservation(false);
             setReservationQuantity('1');
@@ -110,7 +118,6 @@ const GiftDetailsPage = () => {
     const canEdit = canRemove && !closed;
     const reservation = role === 'viewer' || role === 'editor' ? gift?.reservation : undefined;
     const purchased = reservation === 'mine' && gift?.purchased;
-    // The previous beta backend doesn't send counts or support partial quantities.
     const available = gift?.availableQuantity;
     const reserved = gift?.reservedQuantity ?? 0;
     const multiGift = (gift?.quantity ?? 1) > 1 || reserved > 1;
@@ -125,6 +132,10 @@ const GiftDetailsPage = () => {
         try { await Linking.openURL(productLink); }
         catch { setActionError("Couldn't open the product link."); }
     };
+    const title = gift?.name || 'Gift details';
+    const titleLength = Array.from(title).length;
+    const longTitle = titleLength > 72;
+    const titleSize = titleLength > 110 ? styles.giftTitleSmall : longTitle ? styles.giftTitleCompact : undefined;
     const price = formatGiftPrice(gift?.price);
     const priority = gift?.priority ? PRIORITY_LABELS[gift.priority] : undefined;
     const metrics = [
@@ -135,13 +146,12 @@ const GiftDetailsPage = () => {
 
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-            <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-                <View style={styles.intro}>
+            <ScrollView ref={scroll} style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+                <View style={styles.giftToolbar}>
                     <CollectionBack label="Back to list" styles={styles} onPress={() => navigation.goBack()} />
-                    <ScreenHeading title={gift?.name || 'Gift details'} glyph="box" tone="violet"
-                        action={gift && canRemove && !loading && !loadError ? (
-                            <RowActionsButton label="More gift actions" styles={styles} onPress={() => setGiftActionsOpen(true)} />
-                        ) : null} />
+                    {gift && canRemove && !loading && !loadError ? (
+                        <RowActionsButton label="More gift actions" styles={styles} onPress={() => setGiftActionsOpen(true)} />
+                    ) : null}
                 </View>
                 {loading ? <ActivityIndicator color={styles.accent.color} accessibilityLabel="Loading gift" /> : loadError ? (
                     <View style={styles.card}>
@@ -150,29 +160,55 @@ const GiftDetailsPage = () => {
                     </View>
                 ) : gift ? (
                     <>
-                        {gift.has_image ? (
-                            <View style={styles.giftPhotoFrame}>
-                                {photoStatus !== 'loaded' ? (
-                                    <>
-                                        <HintGlyph name="image" color={styles.muted.color} size={28} />
-                                        <Text style={styles.muted} accessibilityLiveRegion="polite">
-                                            {photoStatus === 'loading' ? 'Loading photo…' : 'Photo unavailable'}
-                                        </Text>
-                                    </>
-                                ) : null}
-                                {photoUri && photoStatus !== 'error' ? (
-                                    <Image source={{ uri: photoUri }} resizeMode="contain"
-                                        style={[styles.giftPhoto, photoStatus === 'loading' && styles.giftPhotoHidden]}
-                                        accessible={photoStatus === 'loaded'} accessibilityLabel="Gift photo"
-                                        onLoad={() => setPhotoStatus('loaded')} onError={() => setPhotoStatus('error')} />
-                                ) : null}
-                            </View>
+                        {guided && reservation ? (
+                            <ShoppingGuideStep step={3} styles={styles}
+                                title={reservation === 'taken' ? 'This gift is already reserved' : reservation === 'mine'
+                                    ? 'Your reservation' : 'Reserve this gift'}>
+                                <Text style={styles.muted}>{reservation === 'taken'
+                                    ? 'Go back to the list and look for another gift marked Available to reserve.'
+                                    : reservation === 'mine' ? 'You can see or manage this gift under Your reservations.'
+                                    : showPicker ? 'Review the gift, then choose how many you plan to buy. Reserving does not buy anything.'
+                                        : 'Review the gift, then tap Reserve gift if you plan to buy it.'}</Text>
+                                {!justReserved ? <CollectionButton styles={styles}
+                                    label={reservation === 'taken' ? 'Choose another gift' : reservation === 'mine' ? 'View your reservations' : 'Go to reservation'}
+                                    onPress={() => {
+                                        if (reservation === 'taken') navigation.goBack();
+                                        else if (reservation === 'mine') navigation.navigate('Reservations');
+                                        else scroll.current?.scrollTo({ y: reservationTop.current, animated: true });
+                                    }} /> : null}
+                            </ShoppingGuideStep>
                         ) : null}
-                        <View style={styles.card}>
+                        <View style={styles.giftSummary}>
+                            <Text accessibilityRole="header" style={[styles.giftTitle, titleSize]}
+                                numberOfLines={longTitle && !titleExpanded ? 3 : undefined}>{title}</Text>
+                            {longTitle ? (
+                                <Pressable accessibilityRole="button" accessibilityState={{ expanded: titleExpanded }}
+                                    style={styles.giftTitleToggle} onPress={() => setTitleExpanded(value => !value)}>
+                                    <Text style={styles.backText}>{titleExpanded ? 'Show less' : 'Show full name'}</Text>
+                                </Pressable>
+                            ) : null}
+                            {gift.has_image ? (
+                                <View style={styles.giftPhotoFrame}>
+                                    {photoStatus !== 'loaded' ? (
+                                        <>
+                                            <HintGlyph name="image" color={styles.muted.color} size={28} />
+                                            <Text style={styles.muted} accessibilityLiveRegion="polite">
+                                                {photoStatus === 'loading' ? 'Loading photo…' : 'Photo unavailable'}
+                                            </Text>
+                                        </>
+                                    ) : null}
+                                    {photoUri && photoStatus !== 'error' ? (
+                                        <Image source={{ uri: photoUri }} resizeMode="contain"
+                                            style={[styles.giftPhoto, photoStatus === 'loading' && styles.giftPhotoHidden]}
+                                            accessible={photoStatus === 'loaded'} accessibilityLabel="Gift photo"
+                                            onLoad={() => setPhotoStatus('loaded')} onError={() => setPhotoStatus('error')} />
+                                    ) : null}
+                                </View>
+                            ) : null}
                             <View style={styles.metaRow}>
                                 {metrics.map(metric => <View key={metric.label} style={[styles.giftMetaTile, metric.label === 'Priority' && styles.giftPriorityTile]}>
                                     <Text style={styles.caption}>{metric.label}</Text>
-                                    <Text style={styles.cardTitle}>{metric.value}</Text>
+                                    <Text style={styles.giftMetaValue}>{metric.value}</Text>
                                 </View>)}
                             </View>
                             {gift.description ? <><Text style={styles.cardTitle}>Notes</Text><Text style={styles.muted}>{gift.description}</Text></> : null}
@@ -180,7 +216,7 @@ const GiftDetailsPage = () => {
                                 <CollectionButton label="Open product link" styles={styles} onPress={openProduct} />
                             ) : null}
                         </View>
-                        <View style={styles.footer}>
+                        <View style={styles.footer} onLayout={guided ? ({ nativeEvent }) => { reservationTop.current = nativeEvent.layout.y; } : undefined}>
                             {actionError ? <Text accessibilityRole="alert" style={styles.errorText}>{actionError}</Text> : null}
                             {reservation ? (
                                 <View style={[styles.reservationCard, reservation === 'mine' && styles.reservationMine,
@@ -191,17 +227,21 @@ const GiftDetailsPage = () => {
                                                 : reservation === 'taken' ? styles.reservationTakenIcon : styles.reservationAvailableIcon).color} size={19} />
                                         <Text style={styles.reservationTitle}>
                                             {reservation === 'mine'
-                                                ? multiGift && reserved ? (purchased ? `You purchased ${reserved}` : `You reserved ${reserved}`) : purchased ? 'Purchased' : 'Reserved by you'
+                                                ? purchased ? (multiGift && reserved ? `You purchased ${reserved}` : 'Purchased')
+                                                    : guided && justReserved ? 'Reserved!' : (multiGift && reserved ? `You reserved ${reserved}` : 'Reserved by you')
                                                 : reservation === 'taken' ? (multiGift ? 'None left to reserve' : 'Already reserved')
                                                 : multiGift && available !== undefined ? `${available} available` : 'Available to reserve'}
                                         </Text>
                                     </View>
                                     <Text style={styles.muted}>
                                         {purchased ? 'Only you can see that this gift is purchased.' : reservation === 'taken' ? 'All requested items are reserved.' :
-                                            guided && reservation === 'available' ? "Tap Reserve gift if you plan to buy it. This doesn't buy it, and the list owner won't see your reservation." :
-                                            guided && reservation === 'mine' ? 'You can find this later under Your reservations on Home.' :
-                                            'Reservations are hidden from the list owner.'}
+                                            guided && reservation === 'mine' && justReserved
+                                                ? "No purchase was made, and the list owner can't see your reservation."
+                                                : 'Reservations are hidden from the list owner.'}
                                     </Text>
+                                    {guided && reservation === 'mine' && justReserved && !purchased && multiGift && reserved > 0 ? (
+                                        <Text style={styles.caption}>Quantity reserved: {reserved}</Text>
+                                    ) : null}
                                     {reservation === 'mine' && multiGift && available !== undefined ? (
                                         <Text style={styles.caption}>{available} still available</Text>
                                     ) : null}
@@ -242,8 +282,8 @@ const GiftDetailsPage = () => {
                                         <CollectionButton label={saving === 'reservation' ? 'Updating…' : 'Reserve gift'}
                                             tone="primary" styles={styles} disabled={saving !== null} onPress={() => changeReservation('reserve', available !== undefined ? 1 : undefined)} />
                                     ) : null}
-                                    {guided && reservation === 'mine' ? (
-                                        <CollectionButton label="View your reservations" tone="primary" styles={styles}
+                                    {guided && reservation === 'mine' && justReserved ? (
+                                        <CollectionButton label="View your reservations" styles={styles}
                                             onPress={() => navigation.navigate('Reservations')} />
                                     ) : null}
                                 </View>

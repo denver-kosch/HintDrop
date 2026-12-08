@@ -1,4 +1,5 @@
 const inviteScheme = 'com.dkosch.hintdrop://invite';
+const legacyInviteOrigin = 'https://hintdrop.denverandkylan.com';
 export const invitePath = '/invite/';
 export const isInvitePath = (path: string) => path === invitePath || path === '/invite';
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -32,7 +33,7 @@ export const readInviteLink = (value: string) => {
         if (link.username || link.password || link.search) return null;
         const native = link.protocol === 'com.dkosch.hintdrop:' && link.hostname === 'invite'
             && !link.port && ['', '/'].includes(link.pathname);
-        const allowedOrigins = [webInviteOrigin(), configuredInviteOrigin()].filter(Boolean);
+        const allowedOrigins = [webInviteOrigin(), configuredInviteOrigin(), legacyInviteOrigin].filter(Boolean);
         if (!native && (!allowedOrigins.includes(link.origin) || (link.pathname !== '/' && !isInvitePath(link.pathname)))) return null;
         const match = /^#invite=([A-Za-z0-9_-]{43})$/.exec(link.hash);
         return match?.[1] ?? null;

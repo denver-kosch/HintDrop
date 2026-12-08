@@ -57,7 +57,7 @@ const TabNavigator = () => {
 				tabBarInactiveTintColor: colorScheme === 'dark' ? COLORS.muted : COLORS.dimGray,
 				tabBarStyle: {
 					backgroundColor: colorScheme === 'dark' ? COLORS.void : COLORS.offWhite,
-					borderTopColor: colorScheme === 'dark' ? COLORS.graphite : '#D8D8DF',
+					borderTopColor: colorScheme === 'dark' ? COLORS.graphite : '#DAD8E5',
 					borderTopWidth: 1,
 				}
 			})}

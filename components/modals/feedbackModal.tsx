@@ -38,7 +38,7 @@ export default function FeedbackModal({ onClose }: { onClose: () => void }) {
 
     return (
         <ListModalFrame title={sent ? 'Feedback sent' : 'Send feedback'} glyph={sent ? 'check' : 'pencil'}
-            subtitle={sent ? 'Thanks for helping improve HintDrop.' : 'Only HintDrop staff can see your feedback.'} onClose={close}>
+            subtitle={sent ? 'Thanks for helping improve Kindwink.' : 'Only Kindwink staff can see your feedback.'} onClose={close}>
             {sent ? (
                 <TouchableOpacity accessibilityRole="button" style={styles.dialogButton} onPress={close}>
                     <Text style={styles.buttonText}>Done</Text>

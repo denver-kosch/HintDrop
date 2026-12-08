@@ -15,6 +15,8 @@ import EmailPasswordModal from '@/components/modals/emailPasswordModal';
 import DeleteAccountModal from '@/components/modals/deleteAccountModal';
 import FeedbackModal from '@/components/modals/feedbackModal';
 import BlockedUsersModal from '@/components/modals/blockedUsersModal';
+import WhatsChangedModal from '@/components/modals/whatsChangedModal';
+import { currentVersion } from '@/services/releaseNotes';
 import { applyProfile, logout as lo } from '@/services/storeFuncs';
 import { useProfile, useToken } from '@/hooks/storeHooks';
 import { useAppNavigation } from '@/hooks/appNav';
@@ -35,6 +37,7 @@ const ProfilePage = () => {
 	const [deleteAccountVisible, setDeleteAccountVisible] = useState(false);
 	const [blockedUsersVisible, setBlockedUsersVisible] = useState(false);
 	const [feedbackVisible, setFeedbackVisible] = useState(false);
+	const [whatsChangedVisible, setWhatsChangedVisible] = useState(false);
 	const [canDeleteAccount, setCanDeleteAccount] = useState(false);
 	
 
@@ -166,6 +169,17 @@ const ProfilePage = () => {
 						</TouchableOpacity>
 					</View>
 					<View style={styles.settingsContainer}>
+						<Text style={styles.settingsHeading} accessibilityRole="header">About Kindwink</Text>
+						<TouchableOpacity accessibilityRole="button" style={styles.settingsRow} onPress={() => setWhatsChangedVisible(true)}>
+							<View style={styles.settingsIcon}><HintGlyph name="list" color={styles.profileAccent.color} size={17} /></View>
+							<View style={styles.profileIdentityCopy}>
+								<Text style={styles.settingsText}>What's changed</Text>
+								<Text style={styles.profileHandle}>{currentVersion}</Text>
+							</View>
+							<ForwardIcon color={styles.profileHandle.color} size={17} />
+						</TouchableOpacity>
+					</View>
+					<View style={styles.settingsContainer}>
 						<Text style={styles.settingsHeading} accessibilityRole="header">Account actions</Text>
 						<TouchableOpacity accessibilityRole="button" style={styles.secondaryButton} onPress={logout}>
 							<Text style={styles.secondaryButtonText}>Log out</Text>
@@ -183,6 +197,7 @@ const ProfilePage = () => {
 				{passwordModalVisible && (supabase ? <EmailPasswordModal onClose={() => setPasswordModalVisible(false)} />
 					: <PasswordModal visible onClose={() => setPasswordModalVisible(false)} />)}
 				{feedbackVisible ? <FeedbackModal onClose={() => setFeedbackVisible(false)} /> : null}
+				{whatsChangedVisible ? <WhatsChangedModal onClose={() => setWhatsChangedVisible(false)} /> : null}
 				{blockedUsersVisible ? <BlockedUsersModal onClose={() => setBlockedUsersVisible(false)} /> : null}
 				{deleteAccountVisible && profile.username ? <DeleteAccountModal username={profile.username}
 					onClose={() => setDeleteAccountVisible(false)} onDeleted={() => {

@@ -288,9 +288,9 @@ export default function AdminDashboard() {
         const suspended = Boolean(term);
         if (!account || busy || (suspended ? !canSuspend : !canRestore)) return;
         const label = suspended ? 'Suspend' : 'Restore';
-        const message = !suspended ? 'They will be able to use HintDrop again.'
+        const message = !suspended ? 'They will be able to use Kindwink again.'
             : account.role === 'admin' ? 'This removes admin access as well. Restoring the account will not give it back.'
-            : 'They will lose access to HintDrop, but their lists and gifts will be kept.';
+            : 'They will lose access to Kindwink, but their lists and gifts will be kept.';
         const duration = term ? ' ' + term.description : '';
         if (!window.confirm(label + ' @' + account.username + duration + '? ' + message)) return;
         setBusy(true);
@@ -527,9 +527,9 @@ export default function AdminDashboard() {
                 <View style={styles.body}>
                     <View style={styles.headerRow}>
                         <View style={styles.heading}>
-                            <ScreenHeading title="HintDrop Admin" glyph="user" subtitle={role ? roleLabel[role] + ' workspace' : 'Staff access only'} />
+                            <ScreenHeading title="Kindwink Admin" glyph="user" subtitle={role ? roleLabel[role] + ' workspace' : 'Staff access only'} />
                         </View>
-                        {web ? <AdminButton styles={styles} label="Back to HintDrop" onPress={goHome} /> : null}
+                        {web ? <AdminButton styles={styles} label="Back to Kindwink" onPress={goHome} /> : null}
                     </View>
                     {!account && error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
                     {!account && notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}

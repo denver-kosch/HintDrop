@@ -287,7 +287,7 @@ const LoginPage = () => {
             >
                 <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                     <View style={styles.authStack}>
-                        <ScreenHeading title={title} glyph="drop" subtitle={subtitle} />
+                        <ScreenHeading title={title} glyph="brand" subtitle={subtitle} />
                         {resettingPassword ? <PasswordReset initialEmail={loginEmail} backToLogin={backFromPasswordReset} />
                             : isLogin ? <LoginContents styles={styles} onSignedIn={onSignedIn} initialEmail={loginEmail}
                                 passwordReset={passwordReset} onForgotPassword={openPasswordReset} />

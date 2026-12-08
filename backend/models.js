@@ -33,8 +33,14 @@ const syncDB = async () => {
         const adultLists = new URL("../supabase/migrations/20261205163000_add_adult_list_flags.sql", import.meta.url);
         await sequelize.query(readFileSync(adultLists, "utf8"));
         await sequelize.query("alter table public.lists add column if not exists closed_at timestamptz");
-        const listRequests = new URL("../supabase/migrations/20261205214000_add_list_share_requests.sql", import.meta.url);
-        await sequelize.query(readFileSync(listRequests, "utf8"));
+        const [[requestIndex]] = await sequelize.query(
+            "select to_regclass('public.list_share_requests_pending_list') as current_index");
+        if (!requestIndex.current_index) {
+            const listRequests = new URL("../supabase/migrations/20261205214000_add_list_share_requests.sql", import.meta.url);
+            await sequelize.query(readFileSync(listRequests, "utf8"));
+            const multipleRequests = new URL("../supabase/migrations/20261207215139_allow_multiple_list_requests.sql", import.meta.url);
+            await sequelize.query(readFileSync(multipleRequests, "utf8"));
+        }
         const feedback = new URL("../supabase/migrations/20261206010000_add_beta_feedback.sql", import.meta.url);
         await sequelize.query(readFileSync(feedback, "utf8"));
         const reservations = new URL("../supabase/migrations/20261207174454_add_gift_reservation_quantities.sql", import.meta.url);

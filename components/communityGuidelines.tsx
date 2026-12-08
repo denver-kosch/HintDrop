@@ -23,7 +23,7 @@ const guidelines = [
         title: 'What staff can do',
         details: [
             'Staff can dismiss a list report, add an 18+ warning, or close a harmful list. Closing hides the list from the people it was shared with without deleting it.',
-            'Staff can suspend accounts for serious or repeated abuse. Suspension blocks access to HintDrop; it is not the same as deleting the account.',
+            'Staff can suspend accounts for serious or repeated abuse. Suspension blocks access to Kindwink; it is not the same as deleting the account.',
         ],
     },
     {

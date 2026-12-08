@@ -9,7 +9,7 @@ import { servePhonePreview } from '../phonePreview.js';
 import { makeInviteLink, readInviteLink } from '../../services/inviteLinks.ts';
 
 test('browser invite links are accepted only on the configured origin, with the token in the fragment', t => {
-    const origin = 'https://hintdrop.example';
+    const origin = 'https://kindwink.denverandkylan.com';
     const previous = process.env.EXPO_PUBLIC_HINTDROP_INVITE_ORIGIN;
     process.env.EXPO_PUBLIC_HINTDROP_INVITE_ORIGIN = origin;
     t.after(() => {
@@ -21,6 +21,8 @@ test('browser invite links are accepted only on the configured origin, with the 
 
     assert.equal(link, origin + '/invite/#invite=' + token);
     assert.equal(readInviteLink(link), token);
+    assert.equal(readInviteLink('https://hintdrop.denverandkylan.com/invite/#invite=' + token), token);
+    assert.equal(readInviteLink('https://hintdrop.denverandkylan.com.evil.example/invite/#invite=' + token), null);
     assert.equal(readInviteLink(origin + '/#invite=' + token), token);
     assert.equal(readInviteLink('com.dkosch.hintdrop://invite#invite=' + token), token);
     assert.equal(readInviteLink('https://other.example/invite/#invite=' + token), null);

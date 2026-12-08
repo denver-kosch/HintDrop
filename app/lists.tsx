@@ -26,6 +26,7 @@ const ListsPage = () => {
     const [loading, setLoading] = useState(Boolean(token));
     const [error, setError] = useState('');
     const [notices, setNotices] = useState<RemovedListNotice[]>([]);
+    const [requestCount, setRequestCount] = useState<{ token: string; count: number }>();
     const [dismissing, setDismissing] = useState<string>();
     const [noticeError, setNoticeError] = useState('');
     const [retry, setRetry] = useState(0);
@@ -35,6 +36,7 @@ const ListsPage = () => {
         if (!token) {
             setLists(EMPTY_LISTS);
             setNotices([]);
+            setRequestCount(undefined);
             setActionList(undefined);
             setNoticeError('');
             setLoading(false);
@@ -49,6 +51,11 @@ const ListsPage = () => {
             .catch(() => { if (!controller.signal.aborted) setError("Couldn't load your lists."); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         if (supabase) {
+            apiCall<{ requests: { id: number }[] }>('users/me/list-requests', { signal: controller.signal })
+                .then(result => {
+                    if (!controller.signal.aborted) setRequestCount({ token, count: result.requests.length });
+                })
+                .catch(() => { if (!controller.signal.aborted) setRequestCount(undefined); });
             apiCall<{ notices: RemovedListNotice[] }>('users/me/removed-lists', { signal: controller.signal })
                 .then(result => { if (!controller.signal.aborted) setNotices(result.notices); })
                 .catch(() => {});
@@ -101,6 +108,9 @@ const ListsPage = () => {
             ? { ...entry, membership: { ...entry.membership, pinned_at } } : entry) }));
     };
 
+    const pending = requestCount && requestCount.token === token ? requestCount.count : 0;
+    const requestBadge = pending > 0 ? String(pending) : undefined;
+    const requestsLabel = pending > 0 ? `List requests, ${pending} pending` : 'List requests';
     const actionName = actionList?.list.name || 'this list';
     const giftCount = actionList?.list.gift_count;
     const deleteQuestion = giftCount
@@ -125,7 +135,8 @@ const ListsPage = () => {
                         <ScreenHeading title="Lists" glyph="list" subtitle="Your wishlists and the ones shared with you." />
                         {token ? <CollectionButton label="+ New list" styles={styles} tone="primary" onPress={() => navigation.navigate('CreateList')} /> : null}
                         <View style={styles.secondaryRow}>
-                            {token ? <CollectionButton label="List requests" styles={styles} style={styles.rowAction} onPress={() => navigation.navigate('ListRequests')} /> : null}
+                            {token ? <CollectionButton label="List requests" accessibilityLabel={requestsLabel} badge={requestBadge}
+                                styles={styles} style={styles.rowAction} onPress={() => navigation.navigate('ListRequests')} /> : null}
                             <CollectionButton label="Join with an invite" styles={styles} style={styles.rowAction} onPress={() => navigation.navigate('JoinList')} />
                         </View>
                         {token && notices.map(notice => (

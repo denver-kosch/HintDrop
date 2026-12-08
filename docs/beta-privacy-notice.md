@@ -1,13 +1,13 @@
-# HintDrop beta privacy notice
+# Kindwink beta privacy notice
 
 Effective date: December 6, 2026
 
 ## What we collect and why
 
-HintDrop is a beta service for making and sharing gift lists. We use your email
+Kindwink is a beta service for making and sharing gift lists. We use your email
 address and sign-in details to run and secure your account. If you use Google
-sign-in, Google and our authentication provider help verify your identity. HintDrop
-does not receive your Google password. Your HintDrop profile includes your username, the name you enter,
+sign-in, Google and our authentication provider help verify your identity. Kindwink
+does not receive your Google password. Your Kindwink profile includes your username, the name you enter,
 and any profile photo you choose to upload.
 
 We store the lists and gifts you create, including any descriptions, prices,
@@ -21,23 +21,23 @@ Your browser stores sign-in information so you can stay signed in.
 ## Who can see your information
 
 Other users may see your username and profile photo when interacting with you.
-If there is no photo, they may see your initials instead. HintDrop does not share
+If there is no photo, they may see your initials instead. Kindwink does not share
 your full name with other users.
 People you share a list with can see its shared contents. Anyone you forward a
 copy of a list to can keep or pass along that copy. If you share an invite link,
-only send it to people you trust: it can be forwarded. Revoking access in HintDrop
+only send it to people you trust: it can be forwarded. Revoking access in Kindwink
 does not recall a copy someone has already saved or received.
 
-Authorized HintDrop staff can review reports, feedback and list content needed for
+Authorized Kindwink staff can review reports, feedback and list content needed for
 support, moderation or security. Supabase provides sign-in and database services.
-HintDrop's server stores uploaded images. Cloudflare helps deliver and protect web
+Kindwink's server stores uploaded images. Cloudflare helps deliver and protect web
 traffic, and an email service delivers account messages. If you open a product link,
-the retailer's own privacy practices apply. If you ask HintDrop to look up a product,
+the retailer's own privacy practices apply. If you ask Kindwink to look up a product,
 the service may contact that retailer using the link you provide.
 
 ## Your choices and deletion
 
-You can edit your profile, remove your content and revoke list access in HintDrop.
+You can edit your profile, remove your content and revoke list access in Kindwink.
 You can request account deletion from Profile. Deletion removes your account and
 owned lists from the active service; it does not undo copies others have saved or
 shared. We run a daily cleanup of moderation records. Dismissed list reports and

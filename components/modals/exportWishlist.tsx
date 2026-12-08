@@ -55,9 +55,9 @@ export default function ExportWishlist({ listId, onBack }: { listId: number; onB
                 if (!copied) throw new Error('Clipboard unavailable');
                 setNotice('Wishlist copied.');
             } else if (webShare) {
-                await navigator.share({ title: 'HintDrop wishlist', text: message });
+                await navigator.share({ title: 'Kindwink wishlist', text: message });
             } else {
-                await Share.share({ message }, { subject: 'HintDrop wishlist' });
+                await Share.share({ message }, { subject: 'Kindwink wishlist' });
             }
         } catch (err) {
             if (!(err instanceof Error && err.name === 'AbortError')) {
@@ -72,7 +72,7 @@ export default function ExportWishlist({ listId, onBack }: { listId: number; onB
 
     return (
         <>
-            <Text style={styles.hint}>Send a text copy that works without HintDrop. It won't update when you edit the list, and you can't revoke a copy someone has received.</Text>
+            <Text style={styles.hint}>Send a text copy that works without Kindwink. It won't update when you edit the list, and you can't revoke a copy someone has received.</Text>
             {loadError ? (
                 <View style={styles.actions}>
                     <Text accessibilityRole="alert" style={styles.errorText}>{loadError}</Text>

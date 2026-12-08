@@ -6,7 +6,7 @@ export const needsAdultConfirmation = (list, membership) => adultList(list) && m
     && (!Number.isInteger(list.adult_version) || membership?.adult_ack_version !== list.adult_version);
 
 export const checkListOpen = list => {
-    if (list?.closed_at) throw new ApiError(403, 'HintDrop staff closed this list.', 'LIST_CLOSED');
+    if (list?.closed_at) throw new ApiError(403, 'Kindwink staff closed this list.', 'LIST_CLOSED');
 };
 
 export const checkAdultList = (list, membership) => {

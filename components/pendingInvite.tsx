@@ -62,6 +62,6 @@ export default function PendingInviteProvider({ children }: { children: ReactNod
         return () => { active = false; subscription.remove(); };
     }, []);
 
-    if (!ready) return <ActivityIndicator accessibilityLabel="Opening HintDrop" />;
+    if (!ready) return <ActivityIndicator accessibilityLabel="Opening Kindwink" />;
     return <InviteContext.Provider value={{ token, setToken }}>{children}</InviteContext.Provider>;
 }

@@ -43,7 +43,7 @@ export default function ReportListModal({ listId, onClose, onReported }: ReportL
     const close = () => { if (!submitting.current) onClose(); };
 
     return (
-        <ListModalFrame title="Report list" subtitle="Only HintDrop staff can see your report." onClose={close}>
+        <ListModalFrame title="Report list" subtitle="Only Kindwink staff can see your report." onClose={close}>
             <View style={styles.dialogField} accessibilityRole="radiogroup">
                 <Text style={styles.label}>What are you reporting?</Text>
                 {reasons.map(([key, label]) => (

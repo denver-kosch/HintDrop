@@ -23,7 +23,7 @@ const result = spawnSync(process.execPath, [
         EXPO_PUBLIC_HINTDROP_API_ORIGIN: apiOrigin,
         EXPO_PUBLIC_HINTDROP_SUPABASE_URL: 'https://' + ref + '.supabase.co',
         EXPO_PUBLIC_HINTDROP_SUPABASE_PUBLISHABLE_KEY: key,
-        EXPO_PUBLIC_HINTDROP_INVITE_ORIGIN: 'https://hintdrop.denverandkylan.com',
+        EXPO_PUBLIC_HINTDROP_INVITE_ORIGIN: 'https://kindwink.denverandkylan.com',
         EXPO_PUBLIC_HINTDROP_PHONE_PREVIEW: '0',
         EXPO_PUBLIC_HINTDROP_PHONE_API_URL: '',
         EXPO_PUBLIC_HINTDROP_DEV_LOOPBACK: '0',
@@ -36,20 +36,20 @@ const dist = new URL('dist/', root);
 cpSync(new URL('deploy/cloudflare/web/', root), dist, { recursive: true });
 const index = new URL('index.html', dist);
 const head = `<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/hintdrop-192.png">
-<meta name="theme-color" content="#101014">
+<link rel="apple-touch-icon" href="/icons/kindwink-192.png">
+<meta name="theme-color" content="#151834">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   @media (display-mode: standalone) {
-    html, body { background-color: #101014; }
+    html, body { background-color: #151834; }
     /* Keep the clock and battery legible even when the app uses its light theme. */
     body::after {
       content: '';
       position: fixed;
       inset: 0 0 auto;
       height: env(safe-area-inset-top, 0px);
-      background: #101014;
+      background: #151834;
       pointer-events: none;
       z-index: 9999;
     }
@@ -82,13 +82,13 @@ writeFileSync(new URL('privacy/index.html', dist), `<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>HintDrop beta privacy notice</title>
+<title>Kindwink beta privacy notice</title>
 <style>
-  body { margin: 0; background: #101018; color: #f8f6ff; font: 1rem/1.65 system-ui, sans-serif; }
+  body { margin: 0; background: #151834; color: #f8f6ff; font: 1rem/1.65 system-ui, sans-serif; }
   main { max-width: 42rem; margin: auto; padding: 2rem 1.25rem 3rem; }
-  h1, h2 { line-height: 1.2; } a { color: #77d6ee; }
+  h1, h2 { line-height: 1.2; } a { color: #c6ceff; }
 </style>
-<main><a href="/">Back to HintDrop</a>
+<main><a href="/">Back to Kindwink</a>
 ${content}
 </main></html>
 `);
