@@ -1,6 +1,37 @@
-# HintDrop
+# Kindwink
 
-HintDrop is a mobile wishlist app for iOS and Android. Create a list, save gift ideas, and share the list so recipients can reserve gifts without spoiling the surprise.
+Kindwink is a shared wishlist app that helps friends and family avoid buying the same gift twice without spoiling the surprise.
+
+**[Open the web beta](https://kindwink.denverandkylan.com/)** · [Release notes](CHANGELOG.md) · [Deployment guide](deploy/truenas/README.md)
+
+## How gift reservations work
+
+Imagine you put a coffee grinder on your birthday list and share the list with two friends. One reserves the grinder, so the other knows to pick something else. You can still edit your list without seeing what they’ve planned.
+
+- **Invitations** work once and expire after seven days. Owners can revoke unused links or remove people who already joined.
+- **Purchase tracking** stays private to the shopper. Releasing a reservation or losing access to the list clears the purchase status.
+- **Text exports** let people read a wishlist without an account. The copy leaves out reservations, purchase status, and invite links.
+
+## Inside the application
+
+| Layer | Implementation |
+| --- | --- |
+| Client | TypeScript, React Native, and Expo share [screens](app/) and [components](components/) across web and mobile. |
+| API | The [client service](services/apiCall.ts) sends requests to [Node.js and Express handlers](backend/api/) for lists, gifts, and reservations. |
+| Database | [Sequelize models](backend/models.js) describe the PostgreSQL data model. [SQL migrations](supabase/migrations/) track schema changes. |
+| Authentication | Supabase Auth supports email and Google sign-in. After signing in, an invited shopper returns to the same invitation. |
+| Deployment | The [Docker image](Dockerfile.backend) packages the API. The TrueNAS deployment keeps uploaded photos on persistent storage outside the container. |
+
+### Account deletion and cleanup
+
+Deleting an account affects other people’s lists too. Kindwink removes the user’s own lists and releases their reservations on other lists. It stops serving deleted photos immediately and retries file cleanup separately. Staff can preview the impact of a deletion before approving it.
+
+## Development
+
+The project started as **HintDrop**. The repository, environment variables, and native app identifiers still use that name. See the [Kindwink web migration notes](docs/kindwink-web-cutover.md) for details.
+
+<details>
+<summary>Local setup, Supabase configuration, testing, and deployment</summary>
 
 ## Run locally
 
@@ -130,3 +161,5 @@ See the [TrueNAS deployment guide](deploy/truenas/README.md) for the image, Supa
 ## iPhone beta
 
 See the [HintDrop TestFlight checklist](docs/testflight.md) for the first signed build and external beta.
+
+</details>
